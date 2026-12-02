@@ -15,3 +15,7 @@ qdrant_db/
 # data/raw/*.csv
 .DS_Store
 data/raw/
+
+# Modelos entrenados por horizonte (se regeneran con src/ml/)
+models/h1/
+models/h24/

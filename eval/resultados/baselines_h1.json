@@ -1,0 +1,96 @@
+{
+  "horizonte": "h1",
+  "particion": {
+    "test_filas": 8782
+  },
+  "umbral_pico_MW": 33929.82,
+  "regresion": {
+    "persistencia_1h": {
+      "MSE": 1659249.88,
+      "RMSE": 1288.12,
+      "MAE": 963.02,
+      "MAPE_%": 3.679,
+      "R2": 0.898
+    },
+    "persistencia_24h": {
+      "MSE": 6772335.19,
+      "RMSE": 2602.37,
+      "MAE": 1740.92,
+      "MAPE_%": 6.701,
+      "R2": 0.5837
+    },
+    "persistencia_168h": {
+      "MSE": 3551399.74,
+      "RMSE": 1884.52,
+      "MAE": 1230.42,
+      "MAPE_%": 4.607,
+      "R2": 0.7817
+    }
+  },
+  "clasificacion": {
+    "siempre_no": {
+      "accuracy": 0.9698,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "matriz_confusion": [
+        [
+          8517,
+          0
+        ],
+        [
+          265,
+          0
+        ]
+      ]
+    },
+    "persistencia_1h": {
+      "accuracy": 0.9838,
+      "precision": 0.7321,
+      "recall": 0.7321,
+      "f1": 0.7321,
+      "matriz_confusion": [
+        [
+          8446,
+          71
+        ],
+        [
+          71,
+          194
+        ]
+      ]
+    },
+    "persistencia_24h": {
+      "accuracy": 0.9759,
+      "precision": 0.6,
+      "recall": 0.6,
+      "f1": 0.6,
+      "matriz_confusion": [
+        [
+          8411,
+          106
+        ],
+        [
+          106,
+          159
+        ]
+      ]
+    },
+    "persistencia_168h": {
+      "accuracy": 0.9581,
+      "precision": 0.3057,
+      "recall": 0.3057,
+      "f1": 0.3057,
+      "matriz_confusion": [
+        [
+          8333,
+          184
+        ],
+        [
+          184,
+          81
+        ]
+      ]
+    }
+  }
+}

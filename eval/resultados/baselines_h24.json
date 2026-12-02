@@ -1,9 +1,9 @@
 {
+  "horizonte": "h24",
   "particion": {
-    "train_filas": 26106,
     "test_filas": 8782
   },
-  "umbral_pico_MW": 33942.42,
+  "umbral_pico_MW": 33929.82,
   "regresion": {
     "persistencia_24h": {
       "MSE": 6772335.19,
@@ -18,13 +18,6 @@
       "MAE": 1230.42,
       "MAPE_%": 4.607,
       "R2": 0.7817
-    },
-    "media_movil_24h": {
-      "MSE": 11155652.99,
-      "RMSE": 3340.01,
-      "MAE": 2788.0,
-      "MAPE_%": 10.914,
-      "R2": 0.3143
     }
   },
   "clasificacion": {

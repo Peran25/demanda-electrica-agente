@@ -1,39 +1,125 @@
-@'
-# Documento de Decisiones Técnicas y Justificación
+# Documento de decisiones
 
-Este documento recoge las decisiones de ingeniería adoptadas en el diseño del sistema, justificando cada elección frente a las alternativas descartadas.
+Para cada decisión se indica qué se eligió, qué alternativas se probaron o descartaron y **por qué**, con la
+evidencia (cifra, experimento o fichero) que la respalda. Todas las cifras salen de `eval/resultados/`.
 
----
-
-## 1. Adquisición y Estandarización Temporal de Datos
-- **Fuentes reales combinadas:** En lugar de datos sintéticos, se integraron tres APIs oficiales:
-  1. **ESIOS (REE, indicador 1293):** Demanda real peninsular horaria (`2021–2024`, 35.064 horas).
-  2. **Open-Meteo Archive API:** Temperatura horaria a 2 metros en Madrid, Barcelona, Valencia y Sevilla, agregadas en `temp_media` para representar el gradiente térmico peninsular sin sobreajustar a una única estación meteorológica.
-  3. **Nager.Date API:** Calendario oficial de festivos nacionales en España (`es_festivo`), determinante en la caída industrial de la demanda.
-- **Estandarización en UTC y localización segura (`Europe/Madrid`):** Los cambios de horario de verano/invierno generan horas duplicadas (octubre) e inexistentes (marzo). Todas las series se unificaron primero en `dt_utc` para garantizar continuidad horaria estricta, y en las herramientas puntuales del agente se aplicó `tz_localize("Europe/Madrid", ambiguous=True, nonexistent="shift_forward")` para evitar excepciones en horas de transición DST.
+> Las marcas **⟪PENDIENTE⟫** señalan cifras que dependen de ejecutar Ollama en local
+> (`eval/run_rag.py`, `eval/run_prompting.py`, `eval/run_experimento_params.py`). La decisión y su
+> justificación a priori ya están escritas; falta confirmarla con el número medido.
 
 ---
 
-## 2. Ingeniería de Características y Selección de Modelos de ML
-- **Particionado cronológico estricto (`train`: 2021–2023, 26.106 filas | `test`: 2024, 8.782 filas):** Se descartó la validación cruzada aleatoria (`K-Fold` estándar) porque en series temporales introduce fuga de datos del futuro hacia el pasado (*data leakage*).
-- **Representación no lineal y cíclica:**
-  - *Grados-día (`hdd_18` y `cdd_22`):* La relación entre temperatura y consumo eléctrico tiene forma de U (aumenta tanto con frío extremo por calefacción como con calor extremo por aire acondicionado). Incorporar `max(0, 18 - T)` y `max(0, T - 22)` permite capturar ambos regímenes.
-  - *Codificación trigonométrica (`sin`/`cos`):* Evita discontinuidades artificiales entre las 23:00 y las 00:00 o entre diciembre y enero.
-  - *Autorregresión (`lag_24h`, `lag_48h`, `lag_168h` y `rolling_mean_24h`):* Captura la inercia diaria y el patrón semanal exacto de 168 horas.
-- **Comparativa de modelos de regresión:** Se evaluaron modelos lineales regularizados (`Ridge`) frente a ensambles basados en árboles (`RandomForest` y `HistGradientBoosting`). `Ridge` quedó limitado a `RMSE = 10.828,93 MW` (`R² = 0,9499`) al no poder modelar interacciones multiplicativas (ej. temperatura alta en día laborable vs. festivo). `HistGradientBoostingRegressor` redujo el error en un **62,8 %** (`RMSE = 4.025,26 MW`, `R² = 0,9931`) y fue seleccionado por su precisión y velocidad de inferencia.
-- **Comparativa de modelos de clasificación (Umbral P95 = `386.923,5 MW`):** Dado que solo el 5 % superior del entrenamiento constituye hora pico crítica, `LogisticRegression` generó 412 falsos positivos (`Precision = 0,6344`, `F1 = 0,7668`). `HistGradientBoostingClassifier` equilibró sensibilidad y precisión (`Precision = 0,8887`, `Recall = 0,9201`, `F1 = 0,9041`), reduciendo los falsos positivos en un **79,4 %**.
+## 1. Datos
 
----
+| Decisión | Alternativas | Por qué |
+|---|---|---|
+| Demanda real del indicador 1293 de ESIOS, **media horaria** (`time_agg=average`) | REData sin token; suma de valores subhorarios | ESIOS es la fuente oficial del operador. La primera versión **sumaba** los valores subhorarios y daba demandas unas 12 veces mayores (picos de 456.146 "MW"). Con la media, los valores están en el rango físico real (16.117–41.829 MW), y el test `test_datasets_procesados_existen_y_sin_nulos` lo vigila. |
+| Periodo 2021–2024, **sin 2020** | Incluir 2020 | El confinamiento de 2020 cambió el patrón de consumo. Entrenar con él enseñaría al modelo un comportamiento que no se repite. |
+| Temperatura media de **4 ciudades** (Madrid, Barcelona, Valencia, Sevilla) | Una sola estación; media ponderada por población | Cubren los grandes núcleos de consumo de clima continental, mediterráneo norte y sur. Usar una sola ciudad sesgaría el efecto térmico. La ponderación por población queda como mejora. |
+| Trabajar en **UTC** y convertir a `Europe/Madrid` solo para el calendario | Hora local directamente | El cambio de hora genera una hora inexistente (marzo) y una duplicada (octubre). En UTC la serie es continua. Las herramientas desplazan las horas inexistentes (`nonexistent="shift_forward"`). Caso de batería: `REG_04` (2024-03-31 02:00). |
 
-## 3. Diseño del Sistema RAG (Chunking, Embeddings y Qdrant)
-- **Base vectorial local (`Qdrant` en modo persistente `qdrant_db/`):** Se eligió Qdrant en disco frente a soluciones en memoria pura (que obligan a reindexar en cada arranque) o servidores externos (Chroma/Pinecone en la nube), cumpliendo el requisito de ejecución 100 % local y reproducible.
-- **Modelo de embeddings (`nomic-embed-text`, 768 dimensiones):** Frente a modelos multilingües ligeros de 384 dimensiones, `nomic-embed-text` ofrece una ventana de contexto amplia (8.192 tokens) y alta resolución semántica en español técnico-regulatorio, ejecutándose nativamente en Ollama sin dependencias de PyTorch/CUDA.
-- **Estrategia de chunking documentado:** Los 5 documentos del corpus (`data/corpus/`) se estructuraron por secciones temáticas homogéneas (periodos tarifarios CNMC Circular 3/2020, protocolos de punta REE, impacto meteorológico, integración renovable y diccionario de variables) y se fragmentaron respetando límites de párrafo con solapamiento controlado (`chunk_size` ~500 caracteres, `overlap` ~80 caracteres) mediante similitud coseno. Esto evita cortar tablas horarias a la mitad y garantiza que cada fragmento recupere una regla normativa completa.
+## 2. Variables y horizonte de predicción
 
----
+| Decisión | Alternativas | Por qué |
+|---|---|---|
+| **Horizonte h24** (previsión del día siguiente) como modelo del agente | h1 (con `demanda_lag_1h`) | Con h1, repetir el valor de la hora anterior ya da **R² = 0,898** (`baselines_h1.json`): el R² de 0,99 de la versión anterior se debía sobre todo a `lag_1h`, no al modelo. Una previsión útil para planificar se hace con al menos un día de antelación. Con h24, el mejor baseline (persistencia semanal) se queda en R² = 0,782 y los modelos llegan a 0,95–0,96, así que el ML sí aporta. Los dos horizontes se entrenan y se cambia con `HORIZONTE` en `config.py`. |
+| Ventanas móviles **desplazadas 24 h** (`*_d1`) en h24 | Ventanas que terminan en t-1 | Una media de las últimas 24 h que termina en t-1 no estaría disponible al prever el día siguiente: sería una fuga de información. |
+| Grados-día `hdd_18` y `cdd_22` | Solo la temperatura en bruto | La relación temperatura–demanda tiene forma de U (figura `regresion_temperatura_U.png`). En días laborables, una recta con la temperatura da **R² = −0,11** en test y la parábola **0,567**. El mínimo de la parábola está en **18,6 °C**, lo que confirma la base de 18 °C. |
+| Codificación seno/coseno de hora y mes | Solo enteros | Las 23:00 y las 00:00 son vecinas. Con enteros, los modelos lineales las verían a 23 unidades de distancia. |
 
-## 4. Arquitectura del Agente, Parámetros del LLM y Reparto de Herramientas
-- **Modelo de lenguaje (`gemma3:4b` en Ollama):** Seleccionado por su equilibrio entre capacidad de seguimiento de instrucciones estructuradas (JSON) y viabilidad de ejecución en CPU local sin GPU dedicada.
-- **Hiperparámetros de inferencia (`temperature = 0.0`, `seed = 42`):** En sistemas agénticos que emiten llamadas a funciones JSON, una temperatura alta introduce variabilidad léxica innecesaria en nombres de argumentos. Fijar `temperature = 0.0` maximiza la reproducibilidad y el determinismo.
-- **Reparto granular de las 4 herramientas:** Se separaron explícitamente `consultar_historico` (datos observados), `predecir_demanda` (regresión continua), `clasificar_hora_pico` (decisión binaria de riesgo) y `consultar_normativa` (conocimiento no estructurado RAG) siguiendo el principio de responsabilidad única. De este modo, cada herramienta tiene un esquema de entrada mínimo (1 a 3 parámetros), minimizando errores de parametrización por parte de un LLM de 4B parámetros.
-'@ | Set-Content -Path docs\DECISIONES.md -Encoding UTF8
+## 3. Protocolo de evaluación del ML
+
+| Decisión | Alternativas | Por qué |
+|---|---|---|
+| Partición **cronológica**: ajuste 2021-22, validación 2023, test 2024 | K-Fold aleatorio; elegir el modelo en test | Mezclar al azar usaría el futuro para predecir el pasado. La versión anterior elegía el "mejor" modelo **mirando el test**, lo que infla las cifras. Ahora el modelo y el umbral se eligen en 2023 y 2024 se mira una sola vez. |
+| Umbral de pico = **P95 de train** (33.929,8 MW) | P95 de todo el periodo; umbral fijo | Calcularlo con test sería otra fuga. Consecuencia medida: en 2024 solo el 3,02 % de las horas supera el umbral (frente al 5 % por construcción), porque 2024 tuvo menos demanda. Se documenta como desplazamiento de distribución. |
+
+## 4. Modelo de regresión
+
+Candidatos: los cuatro vistos en clase (lineal, polinómica, árbol y red neuronal) más dos ensembles de referencia.
+Horizonte h24, criterio **RMSE en validación**.
+
+| Modelo | RMSE validación 2023 | RMSE test 2024 | R² test |
+|---|---|---|---|
+| Lineal | 1.292,6 | 1.284,5 | 0,8986 |
+| **Polinómica grado 2 (elegido)** | **923,0** | 895,6 | 0,9507 |
+| Árbol (max_depth=12) | 1.383,5 | 1.136,5 | 0,9206 |
+| MLP (64, 32) | 1.014,1 | 915,6 | 0,9485 |
+| RandomForest | 1.052,1 | 927,0 | 0,9472 |
+| HistGradientBoosting | 931,6 | **819,9** | **0,9587** |
+
+**Por qué la polinómica.** Gana en validación, que es el criterio fijado de antemano. HistGradientBoosting
+saca 76 MW menos de RMSE en test, pero cambiar de modelo después de ver el test sería exactamente la fuga que se
+corrige en el punto 3. Además, la polinómica es interpretable (sus términos cruzados son interacciones del
+tipo "temperatura × laborable") y entrena en 0,4 s. Ambos quedan guardados y se cambia con
+`MODELO_REGRESION = "HistGradientBoosting"`.
+
+**Hiperparámetros**:
+- Polinómica: grado 2 con Ridge (α = 10), porque el grado 2 sobre 25 variables genera unos 350 términos y sin regularización los pesos se disparan. El grado 3 se descartó por coste: miles de términos para lo que ya se gana con el 2.
+- Árbol: `max_depth=12`, según la curva de `regresion_h24.json`. El RMSE de validación baja hasta la profundidad 12 (1.383,5 MW) y a partir de ahí se estanca (1.381,5 con 16), mientras el error de ajuste sigue bajando: más profundidad es sobreajuste.
+- MLP: dos capas ocultas (64 y 32), con `early_stopping` y el objetivo escalado (`TransformedTargetRegressor`). Sin escalar el objetivo, la red tarda mucho más en converger con valores de unos 30.000.
+
+**Pesos aprendidos de la regresión lineal** (variables estandarizadas, MW por desviación típica, intercepto
+26.966,8 MW): los mayores son `demanda_lag_168h` (+1.720), `demanda_lag_24h` (+1.666), `dia_anio` (−1.542),
+`mes` (+1.303) y `es_laborable` (+1.171). Los signos opuestos de `dia_anio` y `mes` se deben a que están muy
+correlacionadas (colinealidad), y es una razón más para preferir la versión regularizada.
+
+## 5. Clasificación binaria: hora pico crítica
+
+| Modelo | F1 validación | F1 test (umbral 0,5) | Precision | Recall |
+|---|---|---|---|---|
+| Regresión logística | 0,611 | 0,550 | 0,394 | 0,909 |
+| Árbol (max_depth=8) | 0,633 | 0,575 | 0,454 | 0,785 |
+| MLP | 0,739 | 0,678 | 0,681 | 0,676 |
+| RandomForest | 0,749 | 0,690 | 0,594 | 0,823 |
+| **HistGradientBoosting (elegido)** | **0,754** | **0,709** | 0,628 | 0,815 |
+
+- **Criterio F1 y no accuracy**: decir siempre "no es pico" da una accuracy del 96,98 % con F1 = 0 (baseline `siempre_no`).
+- **`class_weight="balanced"`** en todos los modelos que lo admiten. La logística balanceada maximiza el recall (0,909) a costa de 370 falsas alarmas. La MLP no admite pesos de clase y es la de menor recall (0,676): el contraste muestra el efecto del balanceo.
+- **Umbral de decisión 0,70** elegido en validación (curva en `clasificacion_umbral_h24.png`: el F1 de validación pasa de 0,754 con 0,5 a 0,776 con 0,7). Aplicado a 2024: F1 de 0,709 a **0,724**, falsas alarmas de 128 a **96** y recall de 0,815 a 0,774. Se prioriza no saturar al operador con alarmas sin perder demasiado recall.
+
+## 6. Clasificación multiclase: nivel de demanda
+
+Clases por percentiles de train: bajo (<P25), medio (P25–P75), alto (P75–P95) y crítico (≥P95). Se añade
+porque el problema real no es binario: el operador quiere saber si se está "cerca" del pico. Criterio:
+**F1 macro**, para que la clase crítica (265 horas) pese igual que la media (4.633 horas).
+
+| Modelo | F1 macro validación | F1 macro test | Accuracy test |
+|---|---|---|---|
+| Regresión logística multinomial | 0,781 | 0,761 | 0,831 |
+| Árbol (max_depth=10) | 0,803 | 0,792 | 0,857 |
+| MLP | 0,843 | 0,820 | 0,886 |
+| **HistGradientBoosting (elegido)** | **0,856** | **0,848** | **0,897** |
+
+## 7. RAG
+
+| Decisión | Alternativas | Por qué |
+|---|---|---|
+| **Qdrant local persistente** (`qdrant_db/`) | Chroma; Qdrant en memoria; servicio en la nube | Lo pide el enunciado. Al persistir no hay que reindexar en cada arranque, y el modo en memoria se usa solo en la evaluación (`run_rag.py`) para no tocar la base real. |
+| **nomic-embed-text** (768 dimensiones) en Ollama | `all-MiniLM-L6-v2` (384 dimensiones, entrenado sobre todo en inglés); `mxbai-embed-large` (1.024 dimensiones, más pesado) | Corre en local con el mismo servidor que el LLM, sin PyTorch. Admite contextos largos, así que ningún fragmento se trunca, y está entrenado con **prefijos de tarea** (`search_document:` / `search_query:`), que se usan. El efecto de los prefijos se mide como ablación en `run_rag.py`: ⟪PENDIENTE: hit@1 con y sin prefijos⟫. |
+| Corpus de **6 documentos** (4 normativos + 2 del propio sistema) | El único fichero de 1,9 KB de la versión anterior | Con 5 fragmentos, el RAG no tenía nada que recuperar ni el chunking nada que decidir. Los documentos del sistema (definición de pico, niveles, horizontes) permiten al agente explicar sus propios resultados. |
+| **Chunking por secciones markdown**, 600 caracteres, solapamiento 80, con la cabecera "Documento > Sección" | Ventana fija de 300, 600 o 1.000 caracteres | Las secciones del corpus son unidades de significado (un periodo tarifario, una temporada). Cortar por sección evita que una tabla horaria quede partida, y la cabecera devuelve el contexto que el fragmento pierde al aislarse ("P1: de 9 a 14" no sirve sin saber que es la temporada alta del 3.0TD). 600 caracteres caben en la mayoría de secciones enteras (37 fragmentos, media de 478 caracteres y máximo de 703). La comparación de las 6 configuraciones se mide en `rag_recuperacion.md`: ⟪PENDIENTE: tabla hit@1/hit@3/MRR⟫. |
+| `TOP_K = 3` | 1 o 5 | Las preguntas compuestas necesitan a veces dos secciones (periodo y excepción de festivos). Con 5, el contexto crece y un modelo de 4B se distrae más. |
+
+## 8. LLM y parámetros
+
+| Decisión | Alternativas | Por qué |
+|---|---|---|
+| **gemma3:4b** | llama3.2:3b, qwen2.5:7b | Corre en CPU en un portátil (requisito de la defensa) y sigue bien el formato JSON en español. Un 7B duplica la latencia en CPU. |
+| **temperature = 0** | 0,7–1,0 | El agente emite JSON con nombres de herramienta y fechas exactas: la variabilidad no aporta nada y puede romper el formato. ⟪PENDIENTE: confirmar con `experimento_temperatura_seed.md` cuántas salidas distintas y cuánto JSON inválido aparecen con T=0,8 y T=1,5 frente a T=0⟫. |
+| **seed = 42** fija | sin seed | Con temperature 0 la seed apenas influye, pero fijarla hace reproducible cualquier ejecución con temperature > 0 y se exige en el enunciado. Valor único en `config.LLM_SEED` (antes había 5 en el código y 42 en la documentación). |
+| System prompt **con few-shot** (4 trayectorias) | Solo reglas y formato; Chain-of-Thought en el mensaje de usuario | El fallo documentado de la versión anterior (`MULTI_01`: solo llamó a `predecir_demanda`) era de planificación en preguntas compuestas. Un ejemplo completo con tres herramientas enseña el patrón mejor que una regla abstracta, y los ejemplos de fuera de rango e inyección enseñan a negarse sin inventar. ⟪PENDIENTE: resultado de `comparativa_prompting.md`⟫. |
+| Control de **cifras respaldadas** en la respuesta final | Confiar en la regla 1 del prompt | Un 4B puede copiar cifras de los ejemplos o recordar valores. El validador rechaza (una vez) cualquier cifra ≥ 1.000 que no aparezca en una observación o en la pregunta. Lo prueba `test_agente_rechaza_cifra_inventada_y_pide_correccion`. |
+
+## 9. Herramientas del agente
+
+| Herramienta | Qué resuelve | Por qué separada |
+|---|---|---|
+| `consultar_historico` | Estadísticas reales (día, mes o año) | Son datos observados, no predicciones. Mezclarlos con el modelo confundiría al usuario sobre qué es real y qué es estimado. |
+| `predecir_demanda` | Regresión (MW) de una hora | Responde a "¿cuánto?". Devuelve también el valor real y el error, para que el agente pueda contar cómo de bien acertó. |
+| `clasificar_hora_pico` | Binario (pico sí/no + probabilidad) y multiclase (nivel) | Las dos responden a "¿cómo de crítica es esta hora?" con la misma entrada. Juntarlas ahorra un paso al LLM, y cuando discrepan (caso `CLF_05`) el agente lo ve en una sola observación. |
+| `consultar_normativa` | RAG | Es conocimiento no estructurado: no se puede calcular, hay que recuperarlo. |
+
+Cada herramienta tiene **1–3 argumentos** y valida fecha, formato y rango, devolviendo un error explicativo.
+Con un LLM de 4B, los esquemas pequeños reducen los errores de argumentos, y los errores accionables permiten
+que se corrija solo.

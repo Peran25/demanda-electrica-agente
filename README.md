@@ -8,11 +8,11 @@ Trabajo de fin de curso. Cuenta para *Modelos de Inteligencia Artificial* (LLM, 
 
 | Componente | Qué resuelve | Dónde está |
 |---|---|---|
-| **Regresión** | Predice la demanda horaria (MWh) comparando varios modelos frente a baselines ingenuos | `src/ml/regresion.py`, `src/ml/baselines.py` |
-| **Clasificación** | Detecta horas de pico crítico (clase desbalanceada) | `src/ml/clasificacion.py` |
-| **RAG** | Responde sobre normativa y periodos tarifarios con búsqueda semántica en Qdrant | `src/rag/` |
-| **Agente** | Bucle ReAct con 4 herramientas (ML + RAG) y validación de la salida en JSON | `src/agent/` |
-| **Evaluación** | Baterías de preguntas, métricas de ML y experimentos de prompting, todo reproducible | `eval/` |
+| **Regresión** | Predice la demanda horaria del día siguiente (h24) con lineal, polinómica, árbol, MLP y dos ensembles, frente a baselines | `src/ml/regresion.py`, `src/ml/baselines.py` |
+| **Clasificación** | Hora pico crítica (binaria, desbalanceada, umbral elegido en validación) y nivel de demanda (multiclase) | `src/ml/clasificacion.py` |
+| **RAG** | Peajes, periodos, récords, SRAD y definiciones del sistema; Qdrant + nomic-embed-text, chunking por secciones | `src/rag/`, `data/corpus/` |
+| **Agente** | Bucle ReAct con 4 herramientas, few-shot, validación de formato y control de cifras inventadas | `src/agent/` |
+| **Evaluación** | Batería del agente (37 casos, 7 bloques), batería del RAG (27), prompting, temperature/seed y 18 tests | `eval/`, `tests/` |
 
 El ML forma parte del flujo del agente: el agente invoca los modelos entrenados como herramientas, no como un paso aparte.
 
@@ -95,11 +95,13 @@ Genera `data/processed/demanda_limpia.csv` y `data/processed/dataset_features.cs
 
 ```bash
 python -m src.ml.baselines
-python -m src.ml.regresion
-python -m src.ml.clasificacion
+python -m src.ml.regresion        # 6 regresores; elige por RMSE en validación (2023)
+python -m src.ml.clasificacion    # binaria (5 modelos) + multiclase (4 modelos)
+# Opcional: los mismos con --horizonte h1 para comparar con la predicción a 1 hora
 ```
 
-Guarda los modelos en `models/` (`.joblib`, no versionados) y los resultados en `eval/resultados/`.
+Guarda **todos** los modelos en `models/<horizonte>/` (`.joblib`, no versionados), marca el elegido en
+`*__ELEGIDO.txt`, deja las métricas en `eval/resultados/*_<horizonte>.json` y las figuras en `docs/figuras/`.
 
 ### 7. Indexar el corpus del RAG (una sola vez)
 
@@ -107,7 +109,7 @@ Guarda los modelos en `models/` (`.joblib`, no versionados) y los resultados en 
 python -m src.rag.indexar
 ```
 
-Divide los documentos de `data/corpus/` en fragmentos, calcula los embeddings con `nomic-embed-text` y los guarda en una base Qdrant local (`qdrant_db/`, no versionada). La base se persiste en disco: no hace falta reindexar en cada arranque.
+Divide los 6 documentos de `data/corpus/` por secciones (600 caracteres, solapamiento de 80), calcula los embeddings con `nomic-embed-text` (con los prefijos `search_document:`/`search_query:`) y los guarda en una base Qdrant local (`qdrant_db/`, no versionada). Hay que reindexar solo si cambian el corpus, `CHUNK_SIZE` o `CHUNK_OVERLAP`.
 
 ### 8. Lanzar el agente
 
@@ -118,13 +120,29 @@ python -m src.agent.agente
 ### 9. Reproducir la evaluación
 
 ```bash
-python -m eval.run_bateria             # batería de preguntas del agente
-python -m eval.run_prompting           # comparativa de prompting
-python -m eval.run_experimento_params  # experimento de temperature y seed
-pytest tests/                          # tests automáticos
+python -m eval.run_rag                       # recuperación del RAG: 6 configuraciones de chunking + ablación
+python -m eval.run_bateria                   # batería del agente: acierto por bloque y causa de cada fallo
+python -m eval.run_prompting                 # base / base + CoT / few-shot sobre las 37 preguntas
+python -m eval.run_experimento_params --n 5  # temperature y seed con 5 repeticiones
+pytest tests/                                # 18 tests (no necesitan Ollama)
+bash docs/informe/generar_pdf.sh             # regenera el PDF del informe
 ```
 
-Los resultados se guardan en `eval/resultados/`. Todas las semillas y parámetros se definen en `src/config.py`.
+Cada script deja un `.json` y un `.md` con tablas en `eval/resultados/`. Todas las semillas y parámetros se definen en `src/config.py`.
+
+### Cambios en vivo (defensa)
+
+`src/config.py` tiene al principio una tabla con cada parámetro y lo que hay que relanzar al cambiarlo. Ejemplos:
+
+| Te piden… | Cambia | Relanza |
+|---|---|---|
+| Usar otro modelo de ML en el agente | `MODELO_REGRESION = "HistGradientBoosting"` (o `"Lineal"`, `"MLP"`…) | nada |
+| Predecir a 1 hora | `HORIZONTE = "h1"` | nada si ya entrenaste h1 |
+| Pico = percentil 90 | `PERCENTIL_PICO = 0.90` | `python -m src.ml.clasificacion` |
+| Fragmentos más pequeños | `CHUNK_SIZE = 300` | `python -m src.rag.indexar` |
+| Quitar el few-shot | `PROMPT_VARIANTE = "base"` | nada |
+| Más creatividad | `TEMPERATURE = 0.8` | nada |
+| Añadir un documento al RAG | dejar un `.md` en `data/corpus/` | `python -m src.rag.indexar` |
 
 ## Estructura del repositorio
 
@@ -139,19 +157,22 @@ demanda-electrica-agente/
 │   ├── MEDICION.md              # Datos, métricas, escenarios y experimentos
 │   ├── INFORME_PROYECTO.md      # Informe (fuente del PDF)
 │   ├── Alcantarilla_Peran_Jaime_FinEvalIA.pdf
+│   ├── informe/                 # Estilo y script que genera el PDF
+│   ├── figuras/                 # Gráficas generadas por src/ml/
 │   └── capturas/                # Capturas de los escenarios evaluados
 ├── eval/
-│   ├── baterias/                # Batería JSON de casos de prueba
-│   ├── resultados/              # Métricas ML, batería del agente y experimentos
-│   ├── metricas_ml.py           # MAE, RMSE, MAPE, R², matriz de confusión, P/R/F1
-│   ├── run_bateria.py           # Evaluación completa del agente
-│   ├── run_prompting.py         # Comparativa de prompting
-│   └── run_experimento_params.py # Experimento de temperature y seed
+│   ├── baterias/                # bateria_preguntas.json (agente) y bateria_rag.json
+│   ├── resultados/              # Métricas ML (h1/h24), informes .md de cada script, version_anterior/
+│   ├── metricas_ml.py           # MSE, RMSE, MAE, MAPE, R², matriz de confusión, P/R/F1 (binaria y multiclase)
+│   ├── run_bateria.py           # Batería del agente con causa de cada fallo
+│   ├── run_rag.py               # Recuperación del RAG (hit@k, MRR) por configuración
+│   ├── run_prompting.py         # base / CoT / few-shot
+│   └── run_experimento_params.py # temperature y seed con repeticiones
 ├── models/                      # Modelos entrenados (.joblib; se regeneran)
 ├── src/
 │   ├── agent/                   # Bucle ReAct, prompts, validador JSON y 4 herramientas
 │   ├── data/                    # Descarga, limpieza/alineación temporal y variables
-│   ├── ml/                      # Baselines, regresión y clasificación
+│   ├── ml/                      # Protocolo común, baselines, regresión, clasificación y figuras
 │   ├── rag/                     # Chunking, indexación y búsqueda en Qdrant
 │   └── config.py                # Rutas, semillas, hiperparámetros y configuración de Ollama
 ├── tests/

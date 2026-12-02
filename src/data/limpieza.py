@@ -1,4 +1,3 @@
-"""Limpieza y unificación de las fuentes en un único dataset."""
 """Limpieza y cruce de fuentes brutas a data/processed/demanda_limpia.csv.
 
 Uso (desde la raíz del proyecto):

@@ -1,4 +1,3 @@
-"""Variables: hora, día semana, festivo, lags 24h/168h, temperatura."""
 """Ingeniería de características sobre data/processed/demanda_limpia.csv.
 
 Uso (desde la raíz del proyecto):
@@ -45,11 +44,17 @@ def generar_features(df: pd.DataFrame | None = None) -> pd.DataFrame:
     for lag in (1, 24, 48, 168):  # 1h, 1 día, 2 días, 1 semana
         df[f"demanda_lag_{lag}h"] = df["demanda_real"].shift(lag)
 
+    # Ventanas que terminan en t-1: solo legítimas en horizonte h1 (predicción a 1 hora)
     df["demanda_media_24h"] = df["demanda_real"].shift(1).rolling(window=24).mean()
     df["demanda_std_24h"] = df["demanda_real"].shift(1).rolling(window=24).std()
     df["demanda_media_168h"] = df["demanda_real"].shift(1).rolling(window=168).mean()
 
-    # Eliminar filas iniciales sin historial completo (primeros 7 días = 168h)
+    # Ventanas que terminan en t-24: legítimas en horizonte h24 (previsión del día siguiente)
+    df["demanda_media_24h_d1"] = df["demanda_real"].shift(24).rolling(window=24).mean()
+    df["demanda_std_24h_d1"] = df["demanda_real"].shift(24).rolling(window=24).std()
+    df["demanda_media_168h_d1"] = df["demanda_real"].shift(24).rolling(window=168).mean()
+
+    # Eliminar filas iniciales sin historial completo (168h + 24h de desfase)
     df_final = df.dropna().reset_index(drop=True)
 
     DATA_PROCESSED.mkdir(parents=True, exist_ok=True)

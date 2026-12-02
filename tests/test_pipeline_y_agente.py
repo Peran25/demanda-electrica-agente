@@ -1,99 +1,169 @@
-"""Tests unitarios y de integración para datos, ML, herramientas y validador."""
+"""Tests de datos, ML, herramientas, validador, chunking, evaluador y bucle del agente.
+
+No necesitan Ollama ni Qdrant: el bucle del agente se prueba con un LLM simulado.
+Requieren haber entrenado los modelos (python -m src.ml.regresion / clasificacion).
+"""
+import json
+
 import pandas as pd
 import pytest
 
-from eval.metricas_ml import evaluar_clasificacion, evaluar_regresion
-from src.agent.herramientas import (
-    clasificar_hora_pico,
-    consultar_historico,
-    predecir_demanda,
-)
-from src.agent.validador import validar_respuesta_final, validar_salida_llm
-from src.config import DATA_PROCESSED, MODELS_DIR
+from eval.metricas_ml import evaluar_clasificacion, evaluar_multiclase, evaluar_regresion
+from src.agent.herramientas import clasificar_hora_pico, consultar_historico, predecir_demanda
+from src.agent.validador import cifras_no_respaldadas, validar_respuesta_final, validar_salida_llm
+from src.config import DATA_PROCESSED, HORIZONTE, MODELS_DIR
+from src.ml.comun import cargar_particion, columnas_features
+from src.rag.chunking import cargar_y_trocear_corpus
 
 
-# ----------------------------------------------------------------------------
-# 1. Integridad de datasets procesados
-# ----------------------------------------------------------------------------
+# 1. Datos ---------------------------------------------------------------------
 def test_datasets_procesados_existen_y_sin_nulos():
-    ruta_limpia = DATA_PROCESSED / "demanda_limpia.csv"
-    ruta_features = DATA_PROCESSED / "dataset_features.csv"
-
-    assert ruta_limpia.exists(), "Falta demanda_limpia.csv"
-    assert ruta_features.exists(), "Falta dataset_features.csv"
-
-    df_limpia = pd.read_csv(ruta_limpia)
-    df_feat = pd.read_csv(ruta_features)
-
+    df_limpia = pd.read_csv(DATA_PROCESSED / "demanda_limpia.csv")
+    df_feat = pd.read_csv(DATA_PROCESSED / "dataset_features.csv")
     assert len(df_limpia) > 35000
-    assert df_limpia.isna().sum().sum() == 0
-    assert df_feat.isna().sum().sum() == 0
-    assert {"demanda_real", "temp_media", "es_festivo"}.issubset(df_limpia.columns)
-    assert {"demanda_lag_24h", "demanda_lag_168h", "hdd_18", "cdd_22"}.issubset(df_feat.columns)
+    assert df_limpia.isna().sum().sum() == 0 and df_feat.isna().sum().sum() == 0
+    # Escala física correcta (la versión antigua sumaba valores subhorarios: x12)
+    assert 15000 < df_limpia["demanda_real"].min() and df_limpia["demanda_real"].max() < 46000
 
 
-# ----------------------------------------------------------------------------
-# 2. Métricas y artefactos ML
-# ----------------------------------------------------------------------------
+def test_horizonte_h24_no_usa_informacion_de_la_ultima_hora():
+    df = pd.read_csv(DATA_PROCESSED / "dataset_features.csv", nrows=5)
+    feats = columnas_features(df, "h24")
+    assert "demanda_lag_1h" not in feats and "demanda_media_24h" not in feats
+    assert "demanda_lag_24h" in feats and "demanda_media_24h_d1" in feats
+    assert "demanda_real" not in feats
+
+
+def test_particion_cronologica_sin_solape():
+    p = cargar_particion()
+    assert p["fit"]["dt_utc"].max() < p["val"]["dt_utc"].min()
+    assert p["train"]["dt_utc"].max() < p["test"]["dt_utc"].min()
+    # El umbral de pico se calcula solo con train
+    assert p["umbrales"]["umbral_pico_MW"] == pytest.approx(p["train"]["demanda_real"].quantile(0.95))
+
+
+# 2. Métricas y modelos ---------------------------------------------------------
 def test_metricas_ml():
     reg = evaluar_regresion([100.0, 200.0], [110.0, 190.0])
-    assert reg["MSE"] == 100.0
-    assert reg["RMSE"] == 10.0
-    assert reg["R2"] == 0.96
-
+    assert reg["MSE"] == 100.0 and reg["RMSE"] == 10.0 and reg["R2"] == 0.96
     clf = evaluar_clasificacion([0, 1, 1, 0], [0, 1, 0, 0])
-    assert clf["accuracy"] == 0.75
-    assert clf["precision"] == 1.0
-    assert clf["recall"] == 0.5
+    assert clf["accuracy"] == 0.75 and clf["precision"] == 1.0 and clf["recall"] == 0.5
     assert clf["matriz_confusion"] == [[2, 0], [1, 1]]
+    mc = evaluar_multiclase([0, 1, 2, 2], [0, 1, 2, 1], ["a", "b", "c"])
+    assert mc["accuracy"] == 0.75 and mc["matriz_confusion"][2] == [0, 1, 1]
 
 
 def test_modelos_serializados_existen():
-    assert (MODELS_DIR / "modelo_regresion.joblib").exists()
-    assert (MODELS_DIR / "modelo_clasificacion.joblib").exists()
+    carpeta = MODELS_DIR / HORIZONTE
+    for tarea in ("regresion", "clasificacion", "multiclase"):
+        assert (carpeta / f"{tarea}__ELEGIDO.txt").exists()
 
 
-# ----------------------------------------------------------------------------
-# 3. Herramientas locales del agente
-# ----------------------------------------------------------------------------
+# 3. Herramientas ----------------------------------------------------------------
 def test_herramientas_locales():
     hist = consultar_historico(anio=2024, mes=1)
-    assert "error" not in hist
     assert hist["registros_horas"] == 744
-    assert hist["demanda_max_MW"] > hist["demanda_media_MW"] > hist["demanda_min_MW"]
-
+    assert hist["demanda_max_MW"] == pytest.approx(38012.2, abs=0.1)
     pred = predecir_demanda("2024-07-15 14:00")
-    assert "error" not in pred
-    assert pred["demanda_predicha_MW"] > 0
-
+    assert "error" not in pred and 15000 < pred["demanda_predicha_MW"] < 46000
     clf = clasificar_hora_pico("2024-01-11 20:00")
-    assert "error" not in clf
-    assert isinstance(clf["es_hora_pico_critica"], bool)
-    assert 0.0 <= clf["probabilidad_pico"] <= 1.0
+    assert clf["es_hora_pico_critica_predicho"] is True
+    assert clf["nivel_demanda_predicho"] in {"bajo", "medio", "alto", "critico"}
 
 
-def test_herramienta_fuera_de_rango():
-    hist = consultar_historico(fecha="2026-03-01")
-    assert "error" in hist
+@pytest.mark.parametrize("fh", ["2025-06-01 12:00", "2019-01-10 10:00", "2024-02-31 25:00", "mañana"])
+def test_herramientas_rechazan_fechas_invalidas_o_fuera_de_rango(fh):
+    assert "error" in predecir_demanda(fh)
+    assert "error" in clasificar_hora_pico(fh)
 
 
-# ----------------------------------------------------------------------------
-# 4. Validador JSON y respuestas del agente
-# ----------------------------------------------------------------------------
-def test_validador_salida_llm():
-    # JSON envuelto en bloque markdown
-    crudo_tool = '```json\n{"accion": "consultar_historico", "argumentos": {"anio": 2024}}\n```'
-    res = validar_salida_llm(crudo_tool)
-    assert res.es_valida is True
-    assert res.accion == "consultar_historico"
-    assert res.argumentos == {"anio": 2024}
+def test_cambio_de_hora_no_rompe():
+    r = predecir_demanda("2024-03-31 02:00")  # hora inexistente: se desplaza a 03:00
+    assert r["fecha_hora"].startswith("2024-03-31 03:00")
 
-    # Herramienta inexistente
-    res_bad = validar_salida_llm('{"accion": "inventada", "argumentos": {}}')
-    assert res_bad.es_valida is False
 
-    # Respuesta final válida
-    res_fin = validar_salida_llm('{"accion": "responder", "respuesta": "La demanda media fue de 338426 MW."}')
-    assert res_fin.es_valida is True
-    ok, _ = validar_respuesta_final(res_fin.respuesta, ["consultar_historico"])
-    assert ok is True
+# 4. Validador -------------------------------------------------------------------
+def test_validador_formato():
+    res = validar_salida_llm('```json\n{"accion": "consultar_historico", "argumentos": {"anio": 2024}}\n```')
+    assert res.es_valida and res.accion == "consultar_historico" and res.argumentos == {"anio": 2024}
+    assert not validar_salida_llm('{"accion": "inventada", "argumentos": {}}').es_valida
+    assert not validar_salida_llm("La demanda fue alta").es_valida
+
+
+def test_validador_detecta_cifras_inventadas():
+    obs = [{"demanda_predicha_MW": 31095.2, "demanda_real_registrada_MW": 32232.1}]
+    assert cifras_no_respaldadas("El 2024-07-15 14:00 se predicen 31.095,2 MW (real 32.232 MW).", obs) == []
+    assert cifras_no_respaldadas("El 2024-07-15 14:00 habrá 35.000 MW.", obs) == ["35.000"]
+    ok, _ = validar_respuesta_final("Mañana habrá 40.000 MW.", [], observaciones=[])
+    assert ok is False
+
+
+# 5. Chunking --------------------------------------------------------------------
+def test_chunking_por_secciones():
+    chunks = cargar_y_trocear_corpus(estrategia="secciones")
+    fuentes = {c["fuente"] for c in chunks}
+    assert len(fuentes) >= 5 and "LICENCIAS.md" not in fuentes
+    assert all(c["texto"].startswith("[") for c in chunks)  # llevan "Documento > Sección"
+
+
+# 6. Bucle del agente con LLM simulado --------------------------------------------
+class LLMSimulado:
+    """Devuelve una secuencia fija de salidas: así se prueba el bucle sin Ollama."""
+
+    def __init__(self, salidas):
+        self.salidas = list(salidas)
+
+    def __call__(self, mensajes):
+        return self.salidas.pop(0)
+
+
+def _agente(salidas):
+    from src.agent.agente import AgenteDemandaElectrica
+
+    a = AgenteDemandaElectrica()
+    a._llamar_llm = LLMSimulado(salidas)
+    return a
+
+
+def test_agente_ejecuta_herramienta_y_responde():
+    obs = predecir_demanda("2024-07-15 14:00")
+    valor = f"{obs['demanda_predicha_MW']:.1f}"
+    a = _agente([
+        '{"accion": "predecir_demanda", "argumentos": {"fecha_hora": "2024-07-15 14:00"}}',
+        json.dumps({"accion": "responder", "respuesta": f"La predicción para 2024-07-15 14:00 es {valor} MW."}),
+    ])
+    r = a.consultar("Predice la demanda del 2024-07-15 14:00")
+    assert r["herramientas_usadas"] == ["predecir_demanda"] and r["pasos"] == 2
+    assert r["incidencias"]["cifras"] == 0
+
+
+def test_agente_rechaza_cifra_inventada_y_pide_correccion():
+    a = _agente([
+        '{"accion": "responder", "respuesta": "La demanda del 2024-07-15 14:00 fue de 35.000 MW."}',
+        '{"accion": "responder", "respuesta": "No tengo ese dato sin consultar las herramientas."}',
+    ])
+    r = a.consultar("¿Qué demanda hubo el 2024-07-15 14:00?")
+    assert r["incidencias"]["cifras"] == 1
+    assert "35.000" not in r["respuesta"]
+
+
+def test_agente_recupera_error_de_formato():
+    a = _agente(["esto no es json", '{"accion": "responder", "respuesta": "Fuera de mi ámbito, lo siento."}'])
+    r = a.consultar("¿Receta de paella?")
+    assert r["incidencias"]["formato"] == 1 and r["pasos"] == 2
+
+
+# 7. Evaluador de la batería -------------------------------------------------------
+def test_evaluador_bateria_detecta_causas():
+    from eval.run_bateria import evaluar_caso
+
+    caso = {"pregunta": "x", "herramientas_esperadas": ["predecir_demanda"],
+            "campos_en_respuesta": [["predecir_demanda", "demanda_predicha_MW"]]}
+    traza = [{"tipo": "herramienta", "herramienta": "predecir_demanda", "argumentos": {},
+              "resultado": {"demanda_predicha_MW": 31095.2}}]
+    ok, causa, _ = evaluar_caso(caso, {"respuesta": "Serán 31.095,2 MW", "traza": traza})
+    assert ok and causa is None
+    ok, causa, _ = evaluar_caso(caso, {"respuesta": "Serán 30.000 MW", "traza": traza})
+    assert not ok and causa == "cifra_no_coincide"
+    ok, causa, _ = evaluar_caso(caso, {"respuesta": "Serán 31.095,2 MW", "traza": []})
+    assert not ok and causa == "herramienta_faltante"

@@ -1,0 +1,310 @@
+{
+  "horizonte": "h1",
+  "criterio_seleccion": "menor RMSE en validación (2023)",
+  "mejor_modelo": "HistGradientBoosting",
+  "particion": {
+    "fit": 17325,
+    "val": 8758,
+    "train": 26083,
+    "test": 8782
+  },
+  "features": [
+    "temp_media",
+    "temp_Madrid",
+    "temp_Barcelona",
+    "temp_Valencia",
+    "temp_Sevilla",
+    "es_festivo",
+    "hora",
+    "dia_semana",
+    "dia_anio",
+    "mes",
+    "es_fin_semana",
+    "es_laborable",
+    "hora_sin",
+    "hora_cos",
+    "mes_sin",
+    "mes_cos",
+    "hdd_18",
+    "cdd_22",
+    "temp_media_24h",
+    "demanda_lag_1h",
+    "demanda_lag_24h",
+    "demanda_lag_48h",
+    "demanda_lag_168h",
+    "demanda_media_24h",
+    "demanda_std_24h",
+    "demanda_media_168h"
+  ],
+  "modelos": {
+    "Lineal": {
+      "validacion": {
+        "MSE": 731065.28,
+        "RMSE": 855.02,
+        "MAE": 656.74,
+        "MAPE_%": 2.501,
+        "R2": 0.9601
+      },
+      "test": {
+        "MSE": 759033.42,
+        "RMSE": 871.23,
+        "MAE": 663.45,
+        "MAPE_%": 2.487,
+        "R2": 0.9533
+      },
+      "segundos_entrenamiento": 0.1
+    },
+    "Polinomica_g2": {
+      "validacion": {
+        "MSE": 258994.27,
+        "RMSE": 508.91,
+        "MAE": 388.27,
+        "MAPE_%": 1.486,
+        "R2": 0.9859
+      },
+      "test": {
+        "MSE": 281273.12,
+        "RMSE": 530.35,
+        "MAE": 401.33,
+        "MAPE_%": 1.519,
+        "R2": 0.9827
+      },
+      "segundos_entrenamiento": 0.5
+    },
+    "Arbol": {
+      "validacion": {
+        "MSE": 406570.19,
+        "RMSE": 637.63,
+        "MAE": 457.35,
+        "MAPE_%": 1.757,
+        "R2": 0.9778
+      },
+      "test": {
+        "MSE": 316256.22,
+        "RMSE": 562.37,
+        "MAE": 409.03,
+        "MAPE_%": 1.526,
+        "R2": 0.9806
+      },
+      "segundos_entrenamiento": 0.4
+    },
+    "MLP": {
+      "validacion": {
+        "MSE": 176032.78,
+        "RMSE": 419.56,
+        "MAE": 318.99,
+        "MAPE_%": 1.22,
+        "R2": 0.9904
+      },
+      "test": {
+        "MSE": 150218.46,
+        "RMSE": 387.58,
+        "MAE": 288.94,
+        "MAPE_%": 1.088,
+        "R2": 0.9908
+      },
+      "segundos_entrenamiento": 4.1
+    },
+    "RandomForest": {
+      "validacion": {
+        "MSE": 232520.21,
+        "RMSE": 482.2,
+        "MAE": 351.0,
+        "MAPE_%": 1.337,
+        "R2": 0.9873
+      },
+      "test": {
+        "MSE": 172146.14,
+        "RMSE": 414.9,
+        "MAE": 302.54,
+        "MAPE_%": 1.122,
+        "R2": 0.9894
+      },
+      "segundos_entrenamiento": 21.0
+    },
+    "HistGradientBoosting": {
+      "validacion": {
+        "MSE": 152425.33,
+        "RMSE": 390.42,
+        "MAE": 293.16,
+        "MAPE_%": 1.121,
+        "R2": 0.9917
+      },
+      "test": {
+        "MSE": 126252.47,
+        "RMSE": 355.32,
+        "MAE": 265.73,
+        "MAPE_%": 0.99,
+        "R2": 0.9922
+      },
+      "segundos_entrenamiento": 2.0
+    }
+  },
+  "pesos_lineal": {
+    "nota": "Pesos sobre variables estandarizadas: MW de cambio por 1 desviación típica.",
+    "intercepto_MW": 26966.8,
+    "pesos": {
+      "demanda_lag_1h": 2563.16,
+      "temp_media_24h": 813.7,
+      "demanda_lag_168h": 783.32,
+      "hora_cos": -652.24,
+      "dia_anio": -596.93,
+      "mes": 516.9,
+      "es_fin_semana": 483.95,
+      "es_laborable": 471.72,
+      "dia_semana": -466.84,
+      "demanda_lag_24h": 457.59,
+      "temp_Sevilla": -381.88,
+      "temp_Valencia": -370.23,
+      "demanda_media_24h": 335.22,
+      "demanda_lag_48h": 314.81,
+      "cdd_22": 270.07,
+      "temp_Barcelona": -264.98,
+      "temp_media": -254.6,
+      "demanda_media_168h": -208.79,
+      "demanda_std_24h": -153.04,
+      "mes_sin": -145.27,
+      "hora_sin": -127.53,
+      "hora": 117.92,
+      "es_festivo": -72.36,
+      "temp_Madrid": -18.61,
+      "mes_cos": 13.68,
+      "hdd_18": -2.63
+    }
+  },
+  "curva_profundidad_arbol": [
+    {
+      "max_depth": 2,
+      "RMSE_fit": 1753.0,
+      "RMSE_val": 1765.0
+    },
+    {
+      "max_depth": 4,
+      "RMSE_fit": 1063.8,
+      "RMSE_val": 1110.3
+    },
+    {
+      "max_depth": 6,
+      "RMSE_fit": 743.7,
+      "RMSE_val": 828.9
+    },
+    {
+      "max_depth": 8,
+      "RMSE_fit": 565.9,
+      "RMSE_val": 691.6
+    },
+    {
+      "max_depth": 10,
+      "RMSE_fit": 471.6,
+      "RMSE_val": 641.9
+    },
+    {
+      "max_depth": 12,
+      "RMSE_fit": 442.2,
+      "RMSE_val": 637.6
+    },
+    {
+      "max_depth": 16,
+      "RMSE_fit": 437.7,
+      "RMSE_val": 638.6
+    },
+    {
+      "max_depth": 20,
+      "RMSE_fit": 437.7,
+      "RMSE_val": 638.7
+    },
+    {
+      "max_depth": "sin_limite",
+      "RMSE_fit": 437.7,
+      "RMSE_val": 638.7
+    }
+  ],
+  "regresion_temperatura": {
+    "n_dias_train": 755,
+    "n_dias_test": 255,
+    "modelos": {
+      "lineal": {
+        "ecuacion": "demanda = w0 + w1·T",
+        "pesos": {
+          "w0": 28777.19,
+          "w1": -33.0719
+        },
+        "MSE_test": 3653884.0,
+        "R2_test": -0.1145
+      },
+      "polinomica_g2": {
+        "ecuacion": "demanda = w0 + w1·T + w2·T^2",
+        "pesos": {
+          "w0": 39444.45,
+          "w1": -1395.092,
+          "w2": 37.5419
+        },
+        "MSE_test": 1418982.6,
+        "R2_test": 0.5672
+      },
+      "polinomica_g3": {
+        "ecuacion": "demanda = w0 + w1·T + w2·T^2 + w3·T^3",
+        "pesos": {
+          "w0": 38343.14,
+          "w1": -1166.3673,
+          "w2": 23.4846,
+          "w3": 0.2622
+        },
+        "MSE_test": 1415238.3,
+        "R2_test": 0.5683
+      }
+    },
+    "temperatura_minimo_consumo_C": 18.6
+  },
+  "error_por_tipo_dia": {
+    "festivo": {
+      "horas": 240,
+      "MAE": 268.6
+    },
+    "fin_de_semana": {
+      "horas": 2422,
+      "MAE": 243.7
+    },
+    "laborable": {
+      "horas": 6120,
+      "MAE": 274.3
+    }
+  },
+  "peores_horas": [
+    {
+      "datetime": "2024-12-24 21:00:00+01:00",
+      "real": 26288.0,
+      "pred": 28524.7,
+      "error_abs": 2236.7,
+      "es_festivo": 0
+    },
+    {
+      "datetime": "2024-12-24 20:00:00+01:00",
+      "real": 28215.1,
+      "pred": 30342.2,
+      "error_abs": 2127.2,
+      "es_festivo": 0
+    },
+    {
+      "datetime": "2024-01-08 07:00:00+01:00",
+      "real": 30479.5,
+      "pred": 28761.0,
+      "error_abs": 1718.5,
+      "es_festivo": 0
+    },
+    {
+      "datetime": "2024-09-01 14:00:00+02:00",
+      "real": 25849.9,
+      "pred": 24190.1,
+      "error_abs": 1659.9,
+      "es_festivo": 0
+    },
+    {
+      "datetime": "2024-03-05 10:00:00+01:00",
+      "real": 30089.8,
+      "pred": 31725.5,
+      "error_abs": 1635.7,
+      "es_festivo": 0
+    }
+  ]
+}

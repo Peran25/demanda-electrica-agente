@@ -1,169 +1,188 @@
-"""Herramientas: predecir_demanda, clasificar_picos, buscar_normativa."""
 """Herramientas locales del agente (CSV procesados, modelos ML y RAG Qdrant).
 
-Regla: NUNCA se realizan llamadas a APIs externas desde este módulo.
+Reglas de diseño:
+- NUNCA se llama a APIs externas desde aquí: todo es local y reproducible.
+- Cada herramienta valida sus argumentos y el rango de fechas, y devuelve
+  {"error": ...} con un mensaje accionable en vez de lanzar excepciones. Así el
+  agente puede corregirse o explicar la limitación al usuario.
+- El modelo de ML usado se decide en config.py (MODELO_*, HORIZONTE), no aquí.
 """
-import joblib
 import pandas as pd
 
-from src.config import DATA_PROCESSED, MODELS_DIR, TOP_K
-from src.rag.buscar import buscar_normativa
+from src.config import (
+    DATA_PROCESSED,
+    HORIZONTE,
+    MODELO_CLASIFICACION,
+    MODELO_MULTICLASE,
+    MODELO_REGRESION,
+    TOP_K,
+)
+from src.ml.comun import cargar_modelo, nivel_a_nombre
 
 RUTA_LIMPIA = DATA_PROCESSED / "demanda_limpia.csv"
 RUTA_FEATURES = DATA_PROCESSED / "dataset_features.csv"
-RUTA_REG = MODELS_DIR / "modelo_regresion.joblib"
-RUTA_CLF = MODELS_DIR / "modelo_clasificacion.joblib"
 
-# Caché en memoria para no releer archivos en cada turno del agente
-_CACHE: dict = {}
+_CACHE: dict = {}  # evita releer CSV y modelos en cada turno
 
 
-def _get_df_limpia() -> pd.DataFrame:
-    if "limpia" not in _CACHE:
-        df = pd.read_csv(RUTA_LIMPIA)
-        df["dt_madrid"] = pd.to_datetime(df["dt_utc"], utc=True).dt.tz_convert("Europe/Madrid")
-        _CACHE["limpia"] = df
-    return _CACHE["limpia"]
-
-
-def _get_df_features() -> pd.DataFrame:
-    if "features" not in _CACHE:
-        df = pd.read_csv(RUTA_FEATURES)
-        df["dt_madrid"] = pd.to_datetime(df["dt_utc"], utc=True).dt.tz_convert("Europe/Madrid")
-        _CACHE["features"] = df
-    return _CACHE["features"]
-
-
-def _get_modelo(clave: str, ruta):
+def _df(clave: str, ruta) -> pd.DataFrame:
     if clave not in _CACHE:
-        _CACHE[clave] = joblib.load(ruta)
+        df = pd.read_csv(ruta)
+        df["dt_madrid"] = pd.to_datetime(df["dt_utc"], utc=True).dt.tz_convert("Europe/Madrid")
+        _CACHE[clave] = df
     return _CACHE[clave]
 
 
+def _modelo(tarea: str, nombre: str) -> dict:
+    clave = f"{tarea}:{HORIZONTE}:{nombre}"
+    if clave not in _CACHE:
+        _CACHE[clave] = cargar_modelo(tarea, nombre, HORIZONTE)
+    return _CACHE[clave]
+
+
+def _fila_por_fecha_hora(fecha_hora: str) -> tuple[pd.DataFrame | None, dict | None]:
+    """Localiza la fila de features de una hora concreta o devuelve un error explicativo."""
+    df = _df("features", RUTA_FEATURES)
+    ts = pd.to_datetime(str(fecha_hora).strip(), errors="coerce")
+    if pd.isna(ts):
+        return None, {"error": f"Formato de fecha_hora inválido: '{fecha_hora}'. Usa 'YYYY-MM-DD HH:00' "
+                               "con una fecha y hora que existan (horas de 00 a 23)."}
+    if ts.tzinfo is None:
+        # Cambio de hora: la hora 02:00 del último domingo de marzo no existe -> se avanza a 03:00
+        ts = ts.tz_localize("Europe/Madrid", ambiguous=True, nonexistent="shift_forward")
+    ts = ts.floor("h")
+    ini, fin = df["dt_madrid"].min(), df["dt_madrid"].max()
+    if ts < ini or ts > fin:
+        return None, {"error": f"Fuera de rango: '{fecha_hora}'. Solo hay datos y features entre "
+                               f"{ini:%Y-%m-%d %H:%M} y {fin:%Y-%m-%d %H:%M}. No se puede predecir ni "
+                               "clasificar fuera de ese periodo."}
+    fila = df[df["dt_madrid"] == ts]
+    if fila.empty:
+        return None, {"error": f"No hay registro para '{fecha_hora}' (posible hora ausente por cambio de hora)."}
+    return fila, None
+
+
 def consultar_historico(fecha: str | None = None, anio: int | None = None, mes: int | None = None) -> dict:
-    """Consulta estadísticas históricas de demanda real y temperatura en datos locales.
+    """Estadísticas históricas reales (demanda y temperatura) de un día, un mes o un año.
 
     Args:
-        fecha: Fecha exacta 'YYYY-MM-DD', o parcial 'YYYY-MM' / 'YYYY' (opcional).
-        anio: Año entre 2021 y 2024 (opcional).
-        mes: Mes entre 1 y 12 (opcional).
+        fecha: 'YYYY-MM-DD' (día), 'YYYY-MM' (mes) o 'YYYY' (año). Opcional.
+        anio: año 2021-2024 (opcional). mes: 1-12 (opcional, junto con anio).
     """
-    df = _get_df_limpia()
-    filtro = df.copy()
-    filtro["fecha"] = filtro["dt_madrid"].astype(str).str.slice(0, 10)
+    df = _df("limpia", RUTA_LIMPIA)
+    try:
+        anio = int(anio) if anio is not None else None
+        mes = int(mes) if mes is not None else None
+    except (TypeError, ValueError):
+        return {"error": "Los argumentos 'anio' y 'mes' deben ser números enteros."}
+    if mes is not None and not 1 <= mes <= 12:
+        return {"error": f"Mes inválido: {mes}. Debe estar entre 1 y 12."}
 
+    fecha_txt = df["dt_madrid"].dt.strftime("%Y-%m-%d")
+    filtro = pd.Series(True, index=df.index)
     if fecha:
-        f_str = str(fecha).strip()
-        if len(f_str) == 4 and f_str.isdigit():          # '2024'
-            filtro = filtro[filtro["dt_madrid"].dt.year == int(f_str)]
-        elif len(f_str) == 7:                            # '2024-01'
-            filtro = filtro[filtro["fecha"].str.startswith(f_str)]
-        else:                                            # '2024-01-15'
-            filtro = filtro[filtro["fecha"] == f_str]
+        f = str(fecha).strip()
+        if len(f) == 4 and f.isdigit():
+            filtro &= df["dt_madrid"].dt.year == int(f)
+        elif len(f) == 7:
+            filtro &= fecha_txt.str.startswith(f)
+        else:
+            filtro &= fecha_txt == f[:10]
     else:
+        if anio is None and mes is None:
+            return {"error": "Indica 'fecha' o 'anio' (y opcionalmente 'mes')."}
         if anio is not None:
-            filtro = filtro[filtro["dt_madrid"].dt.year == int(anio)]
+            filtro &= df["dt_madrid"].dt.year == anio
         if mes is not None:
-            filtro = filtro[filtro["dt_madrid"].dt.month == int(mes)]
+            filtro &= df["dt_madrid"].dt.month == mes
 
-    if filtro.empty:
-        return {"error": "No hay registros históricos para los filtros indicados (rango válido: 2021-01-01 a 2024-12-31)."}
-
-    idx_max = filtro["demanda_real"].idxmax()
-    fila_max = filtro.loc[idx_max]
-
+    sel = df[filtro]
+    if sel.empty:
+        return {"error": "No hay registros históricos para esos filtros. Rango válido: 2021-01-01 a 2024-12-31."}
+    fila_max = sel.loc[sel["demanda_real"].idxmax()]
+    fila_min = sel.loc[sel["demanda_real"].idxmin()]
     return {
-        "registros_horas": int(len(filtro)),
-        "demanda_media_MW": round(float(filtro["demanda_real"].mean()), 2),
-        "demanda_max_MW": round(float(filtro["demanda_real"].max()), 2),
-        "momento_pico": str(fila_max["datetime"]),
-        "demanda_min_MW": round(float(filtro["demanda_real"].min()), 2),
-        "temp_media_C": round(float(filtro["temp_media"].mean()), 2),
-        "horas_festivo": int(filtro["es_festivo"].sum()),
+        "registros_horas": int(len(sel)),
+        "demanda_media_MW": round(float(sel["demanda_real"].mean()), 1),
+        "demanda_max_MW": round(float(fila_max["demanda_real"]), 1),
+        "momento_max": str(fila_max["datetime"])[:16],
+        "demanda_min_MW": round(float(fila_min["demanda_real"]), 1),
+        "momento_min": str(fila_min["datetime"])[:16],
+        "temp_media_C": round(float(sel["temp_media"].mean()), 1),
+        "horas_festivo_nacional": int(sel["es_festivo"].sum()),
     }
 
 
 def predecir_demanda(fecha_hora: str) -> dict:
-    """Predice la demanda eléctrica (MW) con el modelo de regresión para una fecha y hora.
+    """Predice la demanda (MW) de una hora con el modelo de regresión configurado.
 
     Args:
-        fecha_hora: Timestamp en formato 'YYYY-MM-DD HH:00' (ej. '2024-07-15 14:00').
+        fecha_hora: 'YYYY-MM-DD HH:00' (ej. '2024-07-15 14:00').
     """
-    df = _get_df_features()
-    ts = pd.to_datetime(fecha_hora, errors="coerce")
-    if pd.isna(ts):
-        return {"error": f"Formato de fecha_hora inválido: '{fecha_hora}'. Usa 'YYYY-MM-DD HH:00'."}
-
-    if ts.tzinfo is None:
-        ts = ts.tz_localize("Europe/Madrid", ambiguous=True, nonexistent="shift_forward")
-
-    fila = df[df["dt_madrid"] == ts]
-    if fila.empty:
-        return {
-            "error": (
-                f"No hay features disponibles para '{fecha_hora}'. "
-                f"Rango válido: {df['dt_madrid'].min()} a {df['dt_madrid'].max()}."
-            )
-        }
-
-    bundle = _get_modelo("reg", RUTA_REG)
-    X = fila[bundle["features"]]
-    pred = float(bundle["modelo"].predict(X)[0])
+    fila, error = _fila_por_fecha_hora(fecha_hora)
+    if error:
+        return error
+    b = _modelo("regresion", MODELO_REGRESION)
+    pred = float(b["modelo"].predict(fila[b["features"]])[0])
     real = float(fila["demanda_real"].iloc[0])
-
     return {
-        "fecha_hora": str(fila["datetime"].iloc[0]),
-        "modelo": bundle["nombre"],
-        "demanda_predicha_MW": round(pred, 2),
-        "demanda_real_registrada_MW": round(real, 2),
-        "error_absoluto_MW": round(abs(pred - real), 2),
-        "temp_media_C": round(float(fila["temp_media"].iloc[0]), 2),
-        "es_festivo": int(fila["es_festivo"].iloc[0]),
+        "fecha_hora": str(fila["datetime"].iloc[0])[:16],
+        "modelo": b["nombre"],
+        "horizonte": b["horizonte"],
+        "demanda_predicha_MW": round(pred, 1),
+        "demanda_real_registrada_MW": round(real, 1),
+        "error_absoluto_MW": round(abs(pred - real), 1),
+        "error_relativo_%": round(100 * abs(pred - real) / real, 2),
+        "temp_media_C": round(float(fila["temp_media"].iloc[0]), 1),
+        "es_festivo_nacional": bool(fila["es_festivo"].iloc[0]),
+        "es_fin_de_semana": bool(fila["es_fin_semana"].iloc[0]),
     }
 
 
 def clasificar_hora_pico(fecha_hora: str) -> dict:
-    """Clasifica si una fecha y hora corresponde a una hora pico crítica (percentil 95).
+    """¿Es hora pico crítica (>= P95 de train)? Incluye además el nivel de demanda (multiclase).
 
     Args:
-        fecha_hora: Timestamp en formato 'YYYY-MM-DD HH:00' (ej. '2024-01-18 20:00').
+        fecha_hora: 'YYYY-MM-DD HH:00' (ej. '2024-01-11 20:00').
     """
-    df = _get_df_features()
-    ts = pd.to_datetime(fecha_hora, errors="coerce")
-    if pd.isna(ts):
-        return {"error": f"Formato de fecha_hora inválido: '{fecha_hora}'. Usa 'YYYY-MM-DD HH:00'."}
+    fila, error = _fila_por_fecha_hora(fecha_hora)
+    if error:
+        return error
+    b = _modelo("clasificacion", MODELO_CLASIFICACION)
+    X = fila[b["features"]]
+    umbral_decision = float(b.get("umbral_decision", 0.5))
+    prob = float(b["modelo"].predict_proba(X)[0][1]) if hasattr(b["modelo"], "predict_proba") else None
+    es_pico = (prob >= umbral_decision) if prob is not None else bool(b["modelo"].predict(X)[0])
 
-    if ts.tzinfo is None:
-        ts = ts.tz_localize("Europe/Madrid", ambiguous=True, nonexistent="shift_forward")
+    m = _modelo("multiclase", MODELO_MULTICLASE)
+    nivel_pred = nivel_a_nombre(m["modelo"].predict(fila[m["features"]])[0])
 
-    fila = df[df["dt_madrid"] == ts]
-    if fila.empty:
-        return {"error": f"No hay datos disponibles para '{fecha_hora}'."}
-
-    bundle = _get_modelo("clf", RUTA_CLF)
-    X = fila[bundle["features"]]
-    clase = int(bundle["modelo"].predict(X)[0])
-    prob = float(bundle["modelo"].predict_proba(X)[0][1]) if hasattr(bundle["modelo"], "predict_proba") else None
-
+    real = float(fila["demanda_real"].iloc[0])
+    umbral_mw = float(b["umbrales"]["umbral_pico_MW"])
     return {
-        "fecha_hora": str(fila["datetime"].iloc[0]),
-        "modelo": bundle["nombre"],
-        "es_hora_pico_critica": bool(clase),
+        "fecha_hora": str(fila["datetime"].iloc[0])[:16],
+        "modelo_binario": b["nombre"],
+        "es_hora_pico_critica_predicho": bool(es_pico),
         "probabilidad_pico": round(prob, 4) if prob is not None else None,
-        "umbral_critico_MW": round(float(bundle["umbral_pico_MW"]), 2),
-        "demanda_real_MW": round(float(fila["demanda_real"].iloc[0]), 2),
+        "umbral_probabilidad": umbral_decision,
+        "umbral_pico_MW": round(umbral_mw, 1),
+        "modelo_multiclase": m["nombre"],
+        "nivel_demanda_predicho": nivel_pred,
+        "demanda_real_MW": round(real, 1),
+        "fue_pico_real": real >= umbral_mw,
     }
 
 
 def consultar_normativa(consulta: str, top_k: int = TOP_K) -> dict:
-    """Busca información normativa sobre periodos horarios, tarifas y operación de REE en el RAG."""
-    hits = buscar_normativa(consulta, top_k=top_k)
+    """Busca en la base documental (RAG) normativa de peajes, periodos, récords y definiciones del sistema."""
+    from src.rag.buscar import buscar_normativa  # import diferido: el ML funciona sin Qdrant instalado
+
+    if not consulta or not str(consulta).strip():
+        return {"error": "La consulta para el RAG está vacía."}
+    hits = buscar_normativa(str(consulta), top_k=int(top_k))
     return {
         "consulta": consulta,
-        "resultados": [
-            {"fuente": h["fuente"], "score": h["score"], "fragmento": h["texto"]}
-            for h in hits
-        ],
+        "resultados": [{"fuente": h["fuente"], "score": h["score"], "fragmento": h["texto"]} for h in hits],
     }
 
 

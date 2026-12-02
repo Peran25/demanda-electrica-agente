@@ -1,4 +1,17 @@
-"""Configuración central: todo lo que se pueda cambiar en vivo está aquí."""
+"""Configuración central: todo lo que se pueda cambiar en vivo está aquí.
+
+Cambios típicos en la defensa y qué hay que relanzar después:
+
+| Cambio                                   | Variable                    | Relanzar                                   |
+|------------------------------------------|-----------------------------|--------------------------------------------|
+| Modelo LLM / temperature / seed          | LLM_MODEL, TEMPERATURE, ... | nada (se lee en cada consulta)             |
+| Con o sin few-shot en el system prompt   | PROMPT_VARIANTE             | nada                                       |
+| Tamaño de fragmento / solapamiento       | CHUNK_SIZE, CHUNK_OVERLAP   | python -m src.rag.indexar                  |
+| Nº de fragmentos recuperados             | TOP_K                       | nada                                       |
+| Horizonte de predicción (h1 / h24)       | HORIZONTE                   | python -m src.ml.regresion / clasificacion |
+| Modelo de ML que usa el agente           | MODELO_*                    | nada (si ya se entrenaron todos)           |
+| Definición de "hora pico crítica"        | PERCENTIL_PICO              | python -m src.ml.clasificacion             |
+"""
 from pathlib import Path
 import os
 from dotenv import load_dotenv
@@ -12,12 +25,13 @@ DATA_PROCESSED = ROOT / "data" / "processed"
 CORPUS_DIR = ROOT / "data" / "corpus"
 MODELS_DIR = ROOT / "models"
 QDRANT_PATH = ROOT / "qdrant_db"
+FIGURAS_DIR = ROOT / "docs" / "figuras"
+RESULTADOS_DIR = ROOT / "eval" / "resultados"
 
 # Claves (se leen de .env)
 ESIOS_TOKEN = os.getenv("ESIOS_TOKEN")
-AEMET_KEY = os.getenv("AEMET_KEY")
 
-# Reproducibilidad
+# Reproducibilidad (semilla de todo lo que es ML clásico)
 SEED = 42
 
 # Datos (se excluye 2020 por la pandemia)
@@ -30,17 +44,50 @@ CIUDADES = {  # lat, lon (Open-Meteo)
     "Sevilla": (37.39, -5.99),
 }
 
+# --------------------------------------------------------------------------
 # ML
-PERCENTIL_PICO = 0.95  # define "hora pico crítica"
+# --------------------------------------------------------------------------
+# Partición cronológica: ajuste 2021-2022, validación 2023 (elegir modelo),
+# test 2024 (solo se mira una vez, para el informe).
+ANIO_VALIDACION = 2023
+ANIO_TEST = 2024
 
+# Horizonte de predicción:
+#   "h24" -> previsión del día siguiente: solo se usa información de hace >= 24 h
+#   "h1"  -> previsión a 1 hora: se permite la demanda de la hora anterior
+HORIZONTE = "h24"
+FEATURES_SOLO_H1 = ["demanda_lag_1h", "demanda_media_24h", "demanda_std_24h", "demanda_media_168h"]
+FEATURES_SOLO_H24 = ["demanda_media_24h_d1", "demanda_std_24h_d1", "demanda_media_168h_d1"]
+
+PERCENTIL_PICO = 0.95  # define "hora pico crítica" (calculado SOLO con train)
+
+# Multiclase "nivel de demanda": cortes por percentiles de train
+CORTES_NIVEL = (0.25, 0.75, 0.95)
+NOMBRES_NIVEL = ("bajo", "medio", "alto", "critico")
+
+# Modelo que usa el agente en cada herramienta: "auto" = el mejor en validación
+# o un nombre concreto (p. ej. "Lineal", "Arbol", "MLP", "LogisticRegression").
+MODELO_REGRESION = "auto"
+MODELO_CLASIFICACION = "auto"
+MODELO_MULTICLASE = "auto"
+
+# --------------------------------------------------------------------------
 # RAG
+# --------------------------------------------------------------------------
 EMBEDDING_MODEL = "nomic-embed-text"
 COLECCION = "normativa_electrica"
-CHUNK_SIZE = 500
-CHUNK_OVERLAP = 50
+CHUNK_SIZE = 600
+CHUNK_OVERLAP = 80
 TOP_K = 3
+# nomic-embed-text está entrenado con prefijos de tarea; mejoran la recuperación
+PREFIJO_DOCUMENTO = "search_document: "
+PREFIJO_CONSULTA = "search_query: "
 
+# --------------------------------------------------------------------------
 # LLM (Ollama)
+# --------------------------------------------------------------------------
 LLM_MODEL = "gemma3:4b"
-TEMPERATURE = 0
-LLM_SEED = 5
+TEMPERATURE = 0.0
+LLM_SEED = 42
+PROMPT_VARIANTE = "few_shot"  # "few_shot" | "base"
+MAX_PASOS_AGENTE = 6

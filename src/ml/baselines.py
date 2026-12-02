@@ -1,71 +1,51 @@
-"""Modelos baseline temporales (sin entrenamiento) para regresión y clasificación.
+"""Baselines sin entrenamiento: el suelo que cualquier modelo tiene que superar.
 
 Uso (desde la raíz del proyecto):
-    python -m src.ml.baselines
+    python -m src.ml.baselines            # horizonte de config.HORIZONTE
+    python -m src.ml.baselines --horizonte h1
 """
-import json
+import argparse
+
 import pandas as pd
 
 from eval.metricas_ml import evaluar_clasificacion, evaluar_regresion
-from src.config import DATA_PROCESSED, PERCENTIL_PICO, ROOT
-
-RUTA_FEATURES = DATA_PROCESSED / "dataset_features.csv"
-RUTA_RESULTADOS = ROOT / "eval" / "resultados" / "baselines.json"
-
-# Columnas que no son features de entrada (objetivos o identificadores temporales)
-COLS_NO_FEATURES = {"datetime", "dt_utc", "fecha", "demanda_real"}
+from src.config import HORIZONTE
+from src.ml.comun import cargar_particion, guardar_json
 
 
-def cargar_particion_temporal():
-    """Divide dataset_features.csv en Train (2021-2023) y Test (2024)."""
-    df = pd.read_csv(RUTA_FEATURES)
-    df["dt_utc"] = pd.to_datetime(df["dt_utc"], utc=True)
-    df = df.sort_values("dt_utc").reset_index(drop=True)
+def ejecutar_baselines(horizonte: str = HORIZONTE) -> dict:
+    part = cargar_particion(horizonte)
+    test = part["test"]
+    umbral = part["umbrales"]["umbral_pico_MW"]
+    y_reg, y_clf = test["demanda_real"], test["es_pico"]
 
-    anio = df["dt_utc"].dt.tz_convert("Europe/Madrid").dt.year
-    train = df[anio < 2024].copy()
-    test = df[anio == 2024].copy()
-
-    # Umbral de hora pico crítica calculado SOLO con datos de Train (evita data leakage)
-    umbral_pico = float(train["demanda_real"].quantile(PERCENTIL_PICO))
-    train["es_pico"] = (train["demanda_real"] >= umbral_pico).astype(int)
-    test["es_pico"] = (test["demanda_real"] >= umbral_pico).astype(int)
-
-    feature_cols = [c for c in df.columns if c not in COLS_NO_FEATURES]
-    return train, test, feature_cols, umbral_pico
-
-
-def ejecutar_baselines() -> dict:
-    train, test, _, umbral_pico = cargar_particion_temporal()
-    y_test_reg = test["demanda_real"]
-    y_test_clf = test["es_pico"]
+    # Predicciones "ingenuas" permitidas en cada horizonte
+    ingenuas = {
+        "persistencia_24h": test["demanda_lag_24h"],    # misma hora de ayer
+        "persistencia_168h": test["demanda_lag_168h"],  # misma hora hace una semana
+    }
+    if horizonte == "h1":
+        ingenuas = {"persistencia_1h": test["demanda_lag_1h"], **ingenuas}
 
     resultados = {
-        "particion": {"train_filas": len(train), "test_filas": len(test)},
-        "umbral_pico_MW": round(umbral_pico, 2),
-        "regresion": {
-            "persistencia_24h": evaluar_regresion(y_test_reg, test["demanda_lag_24h"]),
-            "persistencia_168h": evaluar_regresion(y_test_reg, test["demanda_lag_168h"]),
-            "media_movil_24h": evaluar_regresion(y_test_reg, test["demanda_media_24h"]),
-        },
+        "horizonte": horizonte,
+        "particion": {"test_filas": len(test)},
+        "umbral_pico_MW": round(umbral, 2),
+        "regresion": {n: evaluar_regresion(y_reg, p) for n, p in ingenuas.items()},
         "clasificacion": {
-            "siempre_no": evaluar_clasificacion(
-                y_test_clf, pd.Series(0, index=y_test_clf.index, dtype=int)
-            ),
-            "persistencia_24h": evaluar_clasificacion(
-                y_test_clf, (test["demanda_lag_24h"] >= umbral_pico).astype(int)
-            ),
-            "persistencia_168h": evaluar_clasificacion(
-                y_test_clf, (test["demanda_lag_168h"] >= umbral_pico).astype(int)
-            ),
+            "siempre_no": evaluar_clasificacion(y_clf, pd.Series(0, index=y_clf.index)),
+            **{n: evaluar_clasificacion(y_clf, (p >= umbral).astype(int)) for n, p in ingenuas.items()},
         },
     }
-
-    RUTA_RESULTADOS.parent.mkdir(parents=True, exist_ok=True)
-    RUTA_RESULTADOS.write_text(json.dumps(resultados, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps(resultados, indent=2, ensure_ascii=False))
+    guardar_json(f"baselines_{horizonte}.json", resultados)
+    for n, m in resultados["regresion"].items():
+        print(f"  {n:<18} RMSE={m['RMSE']}  R2={m['R2']}")
+    for n, m in resultados["clasificacion"].items():
+        print(f"  {n:<18} acc={m['accuracy']}  F1={m['f1']}")
     return resultados
 
 
 if __name__ == "__main__":
-    ejecutar_baselines()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--horizonte", default=HORIZONTE, choices=["h1", "h24"])
+    ejecutar_baselines(ap.parse_args().horizonte)

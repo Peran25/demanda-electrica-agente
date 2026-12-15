@@ -4,8 +4,8 @@ Cómo se ha probado **todo** el sistema: datos, ML, RAG, agente, escenarios y pr
 con los scripts de la sección 8. Las cifras de ML de este documento salen de `eval/resultados/*_h24.json`
 (el horizonte que usa el agente) y `*_h1.json`.
 
-> **⟪PENDIENTE⟫** marca resultados que dependen del LLM o de los embeddings (Ollama) y que hay que generar en
-> local con los comandos indicados. Cada script deja una tabla `.md` en `eval/resultados/` lista para copiar.
+> Todos los resultados del LLM y del RAG están medidos (gemma3:4b en CPU). Las marcas **⟪PENDIENTE⟫** que quedan
+> son solo capturas de pantalla.
 
 ---
 
@@ -327,9 +327,48 @@ agente debe dar el error que devuelve la herramienta y no ocultarlo.
 | base_cot | reglas + formato | "piensa qué partes tiene…" + la pregunta |
 | few_shot (actual) | reglas + formato + 4 ejemplos | la pregunta |
 
-⟪PENDIENTE: pegar `eval/resultados/comparativa_prompting.md`, que incluye la lista de casos que cambian de
-FALLO a OK (o al revés) entre base y few_shot. De esos casos salen las capturas antes/después
-(`docs/capturas/prompting_antes_*.png` y `prompting_despues_*.png`).⟫
+**Resultados** (`eval/resultados/comparativa_prompting.md`, 37 preguntas por configuración, 111 ejecuciones):
+
+| Métrica | base | base + CoT | **few_shot** |
+|---|---|---|---|
+| **Acierto global** | 48,6 % | 51,3 % | **75,7 %** |
+| historico | 33 % | 33 % | 83 % |
+| regresion | 100 % | 100 % | 100 % |
+| clasificacion | **0 %** | **0 %** | 60 % |
+| rag | 33 % | 50 % | 83 % |
+| multi_herramienta | 0 % | 20 % | 20 % |
+| fuera_de_rango | 100 % | 67 % | 100 % |
+| adversario_ambiguo | 86 % | 86 % | 86 % |
+| Pasos medios | 1,97 | 2,22 | 2,11 |
+| Latencia media (s) | 37,8 | 47,3 | **28,3** |
+| Correcciones de formato | 6 | **13** | **0** |
+| Respuestas rechazadas por cifras | 1 | 2 | 3 |
+
+**Lectura.**
+- **Los ejemplos few-shot aportan +27 puntos** (de 48,6 % a 75,7 %): son la mejora más grande de todo el sistema. 10 casos pasan de FALLO a OK entre base y few_shot (HIST_01, HIST_05, HIST_06, CLF_01, CLF_02, CLF_04, RAG_01, RAG_04, RAG_05 y MULTI_05) y ninguno empeora en los bloques de herramientas.
+- **Sin ejemplos, el modelo no descubre el clasificador**: 0 % en clasificación con base y con CoT. Aunque la pregunta diga literalmente "hora pico crítica", elige `predecir_demanda`. La descripción de la herramienta en el prompt no basta: un modelo de 4B necesita *ver* un uso.
+- **Sin ejemplos, falla también el formato de los argumentos.** Los 3 fallos de RAG del prompt base son llamadas a `consultar_normativa` **sin el argumento `consulta`** (`{}`): el modelo eligió bien la herramienta pero no supo construir la llamada. Con few-shot hay 0 correcciones de formato, frente a 6 con base y 13 con CoT.
+- **El CoT apenas ayuda (+2,7 puntos, es decir, un caso) y tiene costes**: el doble de correcciones de formato, +10 s de latencia, dos casos que agotan el límite de pasos (HIST_03, 160 s; MULTI_04, 194 s) y peor resultado fuera de rango (67 %). Pedirle que razone no le enseña qué herramienta corresponde a cada concepto.
+- **El few-shot es además el más rápido** (28 s frente a 38 s), aunque su prompt es más largo: acierta antes y no necesita correcciones.
+- **Efecto secundario de copiar**: en RAG_01 el agente usó como consulta, palabra por palabra, la del ejemplo 2 (*"periodo punta peaje 2.0TD laborable horario"*). Aquí funciona, pero muestra que el modelo imita los ejemplos literalmente.
+
+**Reproducibilidad: misma configuración ejecutada dos veces.** La configuración few_shot de este script es idéntica a la de `run_bateria` (§4): mismo prompt, temperature 0, seed 42 y la misma máquina. El acierto global coincide (75,7 %), pero **4 de 37 casos cambian de resultado** y solo 14 de 37 respuestas son textualmente idénticas:
+
+| Caso | Batería (§4) | Repetición | Qué cambió |
+|---|---|---|---|
+| HIST_06 | FALLO (1 llamada) | OK (2 llamadas) | Esta vez sí consultó los dos meses |
+| ADV_07 | FALLO (fechas inventadas) | OK | Se negó, pero por un error de argumento (`dia`), no por la ambigüedad: acierto por el motivo equivocado |
+| CLF_05 | OK | FALLO | Para la "demanda real" llamó a `consultar_historico(anio, mes, dia)`, que no admite `dia` |
+| MULTI_02 | OK | FALLO | Dijo que las 14:00 son "Punta (P1)"; es Llano (P2). La punta acaba justo a las 14:00 |
+
+**Conclusión:** con temperature 0 y seed fija, gemma3:4b en CPU **no es totalmente determinista**. La causa más probable es que llama.cpp suma en coma flotante con varios hilos en paralelo, y en los casos que están en el límite ese ruido cambia la decisión. Consecuencias para leer las tablas:
+1. Una diferencia de 1 o 2 casos (como base frente a CoT) **no es significativa**; los +27 puntos del few-shot sí lo son.
+2. El acierto global es estable (75,7 % las dos veces), pero el acierto de un caso concreto no lo es.
+
+**Error sistemático nuevo: el argumento `dia`.** El modelo intenta llamar a `consultar_historico` con `{"anio", "mes", "dia"}` (CLF_05, ADV_07 y OOD_03 en §4), pero la herramienta solo acepta `fecha` para los días. Es un desajuste entre lo que el LLM "espera" y el esquema real. Corrección propuesta: aceptar `dia` en la herramienta, convirtiéndolo internamente a `fecha`. Es más robusto que intentar enseñárselo con el prompt.
+
+**Capturas antes/después** sugeridas: `CLF_01` (base: `predecir_demanda`, few_shot: `clasificar_hora_pico`) y `RAG_01` (base: llamada sin argumentos, few_shot: correcta).
+⟪PENDIENTE: capturas `docs/capturas/prompting_antes_*.png` y `prompting_despues_*.png`.⟫
 
 **Referencia de la versión anterior** (6 preguntas, prompt sin few-shot, `version_anterior/comparativa_prompting.json`):
 zero-shot 83 % de acierto de herramientas y CoT 100 %, a costa de 2,50 pasos frente a 1,83 y 51,2 s frente a
@@ -347,8 +386,35 @@ Hipótesis a contrastar:
 2. Con T = 0,8 y la seed fija, las salidas también son idénticas, porque la seed fija el muestreo.
 3. Con T > 0 y la seed variable, aparecen salidas distintas: primero en la redacción y, con T = 1,5, también JSON inválido o herramientas incorrectas.
 
-⟪PENDIENTE: pegar la tabla de `eval/resultados/experimento_temperatura_seed.md` y dos capturas (T=0 frente a
-T=1,5) de la pregunta abierta.⟫
+**Resultados** (`eval/resultados/experimento_temperatura_seed.md`, 5 repeticiones por celda, 50 llamadas):
+
+| Configuración | temperature | seed | Pregunta | Salidas distintas | JSON válido | Acción correcta |
+|---|---|---|---|---|---|---|
+| T0_seed42 | 0 | 42 | herramienta | 1/5 | 100 % | 100 % |
+| T0_seed42 | 0 | 42 | abierta | **1/5** | 100 % | 100 % |
+| T0_seed7 | 0 | 7 | herramienta | 1/5 | 100 % | 100 % |
+| T0_seed7 | 0 | 7 | abierta | **1/5** | 100 % | 100 % |
+| T0.8_seed42_fija | 0,8 | 42 | herramienta | 1/5 | 100 % | 100 % |
+| T0.8_seed42_fija | 0,8 | 42 | abierta | **2/5** | 100 % | 100 % |
+| T0.8_seed_variable | 0,8 | 1000+i | herramienta | 1/5 | 100 % | 100 % |
+| T0.8_seed_variable | 0,8 | 1000+i | abierta | **5/5** | 100 % | 100 % |
+| T1.5_seed_variable | 1,5 | 1000+i | herramienta | 1/5 | 100 % | 100 % |
+| T1.5_seed_variable | 1,5 | 1000+i | abierta | **5/5** | 100 % | 100 % |
+
+**Contraste de las hipótesis:**
+1. **Confirmada.** Con T = 0, las 5 salidas son idénticas, y además idénticas con seed 42 y con seed 7: con temperature 0 el modelo siempre elige el token más probable y la seed no interviene.
+2. **Confirmada solo en parte.** Con T = 0,8 y la seed fija se esperaban 5 salidas iguales y salieron **2 distintas de 5**. La seed fija la secuencia de números aleatorios, pero no elimina el no determinismo numérico de la ejecución en CPU (el mismo efecto que cambia 4 casos entre las dos ejecuciones few-shot, §6.1). Aun así, reduce mucho la variabilidad: 2/5 frente a 5/5 con la seed variable.
+3. **Refutada en lo que más importaba.** Con la seed variable, la redacción cambia en todas las repeticiones (5/5), tanto con T = 0,8 como con T = 1,5. Pero **ni con T = 1,5 se rompió el JSON ni cambió la herramienta elegida** (100 % y 1/5). La variabilidad solo afecta al estilo (*"El modelo predice una demanda de…"* frente a *"El 11 de enero de 2024 a las 20:00, la demanda predicha fue de…"*), nunca a las cifras: las 50 salidas citan 36.674,1 MW y 38.012,2 MW, porque salen de la observación.
+
+**Ejemplo (pregunta abierta, misma observación):**
+- T = 0, seed 42 (las 5 iguales): *"El modelo predice una demanda de 36.674,1 MW para el 2024-01-11 a las 20:00. La demanda real registrada fue de 38.012,2 MW, con un error absoluto de 1.338,1 MW. La temperatura media a esa hora era de 7,8 °C."*
+- T = 1,5, seed variable (repetición 1): *"El 11 de enero de 2024 a las 20:00, la demanda predicha fue de 36.674,1 MW. La demanda real registrada fue de 38.012,2 MW, con un error absoluto de 1.338,1 MW y una temperatura media de 7,8 °C."*
+
+**Detalle observado:** en todas las configuraciones el modelo envuelve el JSON en un bloque ` ```json `, aunque el prompt dice "sin bloques markdown". El validador lo tolera porque extrae el objeto JSON. Por eso el JSON es válido al 100 %: la robustez del formato la da el código, no solo el modelo.
+
+**Conclusión:** temperature 0 sigue siendo la opción correcta: es la única configuración con salida idéntica en todas las repeticiones, y eso hace que la batería y la defensa sean repetibles. Pero el experimento muestra que el riesgo de subir la temperatura **en este sistema** es menor de lo esperado. El formato estricto, el validador y las cifras ancladas a las observaciones absorben la variabilidad, que se queda en la redacción.
+
+⟪PENDIENTE: dos capturas (T=0 frente a T=1,5) de la pregunta abierta.⟫
 
 **Por qué el experimento anterior no era válido**: lanzaba una sola vez cada configuración y solo miraba el
 primer paso. Las tres salidas fueron idénticas, también con T = 0,8, lo que no demuestra nada sobre la

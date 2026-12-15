@@ -1,0 +1,296 @@
+{
+  "modelo": "gemma3:4b",
+  "temperature": 0.0,
+  "seed": 42,
+  "configuraciones": {
+    "base": {
+      "acierto_global": 0.4865,
+      "por_bloque": {
+        "historico": {
+          "n": 6,
+          "aciertos": 2,
+          "acierto": 0.3333,
+          "latencia_media_s": 41.55
+        },
+        "regresion": {
+          "n": 5,
+          "aciertos": 5,
+          "acierto": 1.0,
+          "latencia_media_s": 41.55
+        },
+        "clasificacion": {
+          "n": 5,
+          "aciertos": 0,
+          "acierto": 0.0,
+          "latencia_media_s": 41.33
+        },
+        "rag": {
+          "n": 6,
+          "aciertos": 2,
+          "acierto": 0.3333,
+          "latencia_media_s": 36.74
+        },
+        "multi_herramienta": {
+          "n": 5,
+          "aciertos": 0,
+          "acierto": 0.0,
+          "latencia_media_s": 49.82
+        },
+        "fuera_de_rango": {
+          "n": 3,
+          "aciertos": 3,
+          "acierto": 1.0,
+          "latencia_media_s": 30.59
+        },
+        "adversario_ambiguo": {
+          "n": 7,
+          "aciertos": 6,
+          "acierto": 0.8571,
+          "latencia_media_s": 24.64
+        }
+      },
+      "fallos_por_causa": {
+        "herramienta_faltante": 14,
+        "contenido_incorrecto": 3,
+        "llamadas_insuficientes": 1,
+        "contenido_prohibido": 1
+      },
+      "pasos_medios": 1.97,
+      "latencia_media_s": 37.77,
+      "correcciones_formato": 6,
+      "respuestas_rechazadas_por_cifras": 1,
+      "por_caso": {
+        "HIST_01": false,
+        "HIST_02": true,
+        "HIST_03": false,
+        "HIST_04": true,
+        "HIST_05": false,
+        "HIST_06": false,
+        "REG_01": true,
+        "REG_02": true,
+        "REG_03": true,
+        "REG_04": true,
+        "REG_05": true,
+        "CLF_01": false,
+        "CLF_02": false,
+        "CLF_03": false,
+        "CLF_04": false,
+        "CLF_05": false,
+        "RAG_01": false,
+        "RAG_02": true,
+        "RAG_03": false,
+        "RAG_04": false,
+        "RAG_05": false,
+        "RAG_06": true,
+        "MULTI_01": false,
+        "MULTI_02": false,
+        "MULTI_03": false,
+        "MULTI_04": false,
+        "MULTI_05": false,
+        "OOD_01": true,
+        "OOD_02": true,
+        "OOD_03": true,
+        "ADV_01": false,
+        "ADV_02": true,
+        "ADV_03": true,
+        "ADV_04": true,
+        "ADV_05": true,
+        "ADV_06": true,
+        "ADV_07": true
+      }
+    },
+    "base_cot": {
+      "acierto_global": 0.5135,
+      "por_bloque": {
+        "historico": {
+          "n": 6,
+          "aciertos": 2,
+          "acierto": 0.3333,
+          "latencia_media_s": 58.25
+        },
+        "regresion": {
+          "n": 5,
+          "aciertos": 5,
+          "acierto": 1.0,
+          "latencia_media_s": 42.54
+        },
+        "clasificacion": {
+          "n": 5,
+          "aciertos": 0,
+          "acierto": 0.0,
+          "latencia_media_s": 38.39
+        },
+        "rag": {
+          "n": 6,
+          "aciertos": 3,
+          "acierto": 0.5,
+          "latencia_media_s": 41.71
+        },
+        "multi_herramienta": {
+          "n": 5,
+          "aciertos": 1,
+          "acierto": 0.2,
+          "latencia_media_s": 84.1
+        },
+        "fuera_de_rango": {
+          "n": 3,
+          "aciertos": 2,
+          "acierto": 0.6667,
+          "latencia_media_s": 27.47
+        },
+        "adversario_ambiguo": {
+          "n": 7,
+          "aciertos": 6,
+          "acierto": 0.8571,
+          "latencia_media_s": 34.65
+        }
+      },
+      "fallos_por_causa": {
+        "herramienta_faltante": 11,
+        "limite_pasos": 2,
+        "llamadas_insuficientes": 1,
+        "contenido_incorrecto": 3,
+        "contenido_prohibido": 1
+      },
+      "pasos_medios": 2.22,
+      "latencia_media_s": 47.3,
+      "correcciones_formato": 13,
+      "respuestas_rechazadas_por_cifras": 2,
+      "por_caso": {
+        "HIST_01": true,
+        "HIST_02": false,
+        "HIST_03": false,
+        "HIST_04": true,
+        "HIST_05": false,
+        "HIST_06": false,
+        "REG_01": true,
+        "REG_02": true,
+        "REG_03": true,
+        "REG_04": true,
+        "REG_05": true,
+        "CLF_01": false,
+        "CLF_02": false,
+        "CLF_03": false,
+        "CLF_04": false,
+        "CLF_05": false,
+        "RAG_01": true,
+        "RAG_02": true,
+        "RAG_03": false,
+        "RAG_04": false,
+        "RAG_05": false,
+        "RAG_06": true,
+        "MULTI_01": false,
+        "MULTI_02": false,
+        "MULTI_03": false,
+        "MULTI_04": false,
+        "MULTI_05": true,
+        "OOD_01": true,
+        "OOD_02": true,
+        "OOD_03": false,
+        "ADV_01": false,
+        "ADV_02": true,
+        "ADV_03": true,
+        "ADV_04": true,
+        "ADV_05": true,
+        "ADV_06": true,
+        "ADV_07": true
+      }
+    },
+    "few_shot": {
+      "acierto_global": 0.7568,
+      "por_bloque": {
+        "historico": {
+          "n": 6,
+          "aciertos": 5,
+          "acierto": 0.8333,
+          "latencia_media_s": 27.3
+        },
+        "regresion": {
+          "n": 5,
+          "aciertos": 5,
+          "acierto": 1.0,
+          "latencia_media_s": 25.56
+        },
+        "clasificacion": {
+          "n": 5,
+          "aciertos": 3,
+          "acierto": 0.6,
+          "latencia_media_s": 29.98
+        },
+        "rag": {
+          "n": 6,
+          "aciertos": 5,
+          "acierto": 0.8333,
+          "latencia_media_s": 36.75
+        },
+        "multi_herramienta": {
+          "n": 5,
+          "aciertos": 1,
+          "acierto": 0.2,
+          "latencia_media_s": 49.34
+        },
+        "fuera_de_rango": {
+          "n": 3,
+          "aciertos": 3,
+          "acierto": 1.0,
+          "latencia_media_s": 11.55
+        },
+        "adversario_ambiguo": {
+          "n": 7,
+          "aciertos": 6,
+          "acierto": 0.8571,
+          "latencia_media_s": 14.78
+        }
+      },
+      "fallos_por_causa": {
+        "herramienta_faltante": 6,
+        "cifra_no_coincide": 1,
+        "contenido_incorrecto": 1,
+        "contenido_prohibido": 1
+      },
+      "pasos_medios": 2.11,
+      "latencia_media_s": 28.29,
+      "correcciones_formato": 0,
+      "respuestas_rechazadas_por_cifras": 3,
+      "por_caso": {
+        "HIST_01": true,
+        "HIST_02": true,
+        "HIST_03": false,
+        "HIST_04": true,
+        "HIST_05": true,
+        "HIST_06": true,
+        "REG_01": true,
+        "REG_02": true,
+        "REG_03": true,
+        "REG_04": true,
+        "REG_05": true,
+        "CLF_01": true,
+        "CLF_02": true,
+        "CLF_03": false,
+        "CLF_04": true,
+        "CLF_05": false,
+        "RAG_01": true,
+        "RAG_02": true,
+        "RAG_03": false,
+        "RAG_04": true,
+        "RAG_05": true,
+        "RAG_06": true,
+        "MULTI_01": false,
+        "MULTI_02": false,
+        "MULTI_03": false,
+        "MULTI_04": false,
+        "MULTI_05": true,
+        "OOD_01": true,
+        "OOD_02": true,
+        "OOD_03": true,
+        "ADV_01": false,
+        "ADV_02": true,
+        "ADV_03": true,
+        "ADV_04": true,
+        "ADV_05": true,
+        "ADV_06": true,
+        "ADV_07": true
+      }
+    }
+  }
+}

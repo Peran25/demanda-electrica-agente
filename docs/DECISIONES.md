@@ -3,9 +3,8 @@
 Para cada decisión se indica qué se eligió, qué alternativas se probaron o descartaron y **por qué**, con la
 evidencia (cifra, experimento o fichero) que la respalda. Todas las cifras salen de `eval/resultados/`.
 
-> Las marcas **⟪PENDIENTE⟫** señalan cifras que dependen de ejecutar Ollama en local
-> (`eval/run_rag.py`, `eval/run_prompting.py`, `eval/run_experimento_params.py`). La decisión y su
-> justificación a priori ya están escritas; falta confirmarla con el número medido.
+> Todas las decisiones están contrastadas con su medición. Cuando la medición contradijo la hipótesis inicial
+> (chunking, §7), la decisión se cambió.
 
 ---
 
@@ -106,9 +105,9 @@ porque el problema real no es binario: el operador quiere saber si se está "cer
 | Decisión | Alternativas | Por qué |
 |---|---|---|
 | **gemma3:4b** | llama3.2:3b, qwen2.5:7b | Corre en CPU en un portátil (requisito de la defensa) y sigue bien el formato JSON en español. Un 7B duplica la latencia en CPU. |
-| **temperature = 0** | 0,7–1,0 | El agente emite JSON con nombres de herramienta y fechas exactas: la variabilidad no aporta nada y puede romper el formato. ⟪PENDIENTE: confirmar con `experimento_temperatura_seed.md` cuántas salidas distintas y cuánto JSON inválido aparecen con T=0,8 y T=1,5 frente a T=0⟫. |
-| **seed = 42** fija | sin seed | Con temperature 0 la seed apenas influye, pero fijarla hace reproducible cualquier ejecución con temperature > 0 y se exige en el enunciado. Valor único en `config.LLM_SEED` (antes había 5 en el código y 42 en la documentación). |
-| System prompt **con few-shot** (4 trayectorias) | Solo reglas y formato; Chain-of-Thought en el mensaje de usuario | El fallo documentado de la versión anterior (`MULTI_01`: solo llamó a `predecir_demanda`) era de planificación en preguntas compuestas. Un ejemplo completo con tres herramientas enseña el patrón mejor que una regla abstracta, y los ejemplos de fuera de rango e inyección enseñan a negarse sin inventar. ⟪PENDIENTE: resultado de `comparativa_prompting.md`⟫. |
+| **temperature = 0** | 0,7–1,0 | El agente emite JSON con nombres de herramienta y fechas exactas: la variabilidad no aporta nada y puede romper el formato. **Medido** (`experimento_temperatura_seed.md`, 5 repeticiones): con T = 0 las 5 salidas son idénticas, con seed 42 y con seed 7. Con T = 0,8 y la seed variable, 5 de 5 son distintas. Ni con T = 1,5 se rompió el JSON ni cambió la herramienta: la variabilidad queda en la redacción porque el validador y las cifras ancladas a las observaciones la absorben. Se mantiene T = 0 porque es la única configuración repetible, condición necesaria para la batería y la defensa.. |
+| **seed = 42** fija | sin seed | Con temperature 0 la seed apenas influye, pero fijarla hace reproducible cualquier ejecución con temperature > 0 y se exige en el enunciado. Valor único en `config.LLM_SEED` (antes había 5 en el código y 42 en la documentación). **Limitación medida**: la seed no garantiza la reproducibilidad exacta en CPU. Con T = 0,8 y la seed fija salieron 2 redacciones distintas de 5, y dos ejecuciones idénticas de la batería (T = 0) dieron el mismo 75,7 % global pero con 4 casos distintos de 37 (MEDICION §6.1). Por eso las diferencias de 1 o 2 casos entre configuraciones no se consideran significativas. |
+| System prompt **con few-shot** (4 trayectorias) | Solo reglas y formato; Chain-of-Thought en el mensaje de usuario | El fallo documentado de la versión anterior (`MULTI_01`: solo llamó a `predecir_demanda`) era de planificación en preguntas compuestas. Un ejemplo completo con tres herramientas enseña el patrón mejor que una regla abstracta, y los ejemplos de fuera de rango e inyección enseñan a negarse sin inventar. **Medido** (`comparativa_prompting.md`, 37 preguntas por configuración): base **48,6 %**, base + CoT **51,3 %** y few-shot **75,7 %**. Sin ejemplos, el modelo no usa nunca el clasificador (0 % en clasificación con base y con CoT) y llama a herramientas sin argumentos (6 correcciones de formato con base y 13 con CoT, frente a 0 con few-shot). El CoT se descarta: +1 caso, latencia +10 s y dos casos que agotan el límite de pasos. El few-shot es además el más rápido (28 s de media). Coste aceptado: el modelo imita los ejemplos literalmente (en RAG_01 copió la consulta del ejemplo 2).. |
 | Control de **cifras respaldadas** en la respuesta final | Confiar en la regla 1 del prompt | Un 4B puede copiar cifras de los ejemplos o recordar valores. El validador rechaza (una vez) cualquier cifra ≥ 1.000 que no aparezca en una observación o en la pregunta. Lo prueba `test_agente_rechaza_cifra_inventada_y_pide_correccion`. |
 
 ## 9. Herramientas del agente

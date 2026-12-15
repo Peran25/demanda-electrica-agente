@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenera el PDF del informe desde docs/INFORME_PROYECTO.md (requiere pandoc y wkhtmltopdf).
-# Uso desde la raíz del repo: bash docs/informe/generar_pdf.sh
+# Uso desde la raíz del repo: bash docs/informe/generar_pdf.sh  (en Windows sin pandoc: python docs/informe/generar_pdf.py)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 pandoc INFORME_PROYECTO.md -s --embed-resources --css informe/estilo.css --metadata pagetitle="Informe" -o informe/informe.html

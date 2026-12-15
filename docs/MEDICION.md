@@ -346,6 +346,41 @@ detectadas que antes pasaban. 24 tests.
 3. **Coste**: el número de respuestas rechazadas se triplica (de 3 a 10) y una compuesta llega a 181 s.
 4. Los cambios se diseñaron mirando esta batería, así que el 83,8 % es optimista. La cifra honesta es la del **conjunto ciego** (§4.3).
 
+### 4.3 Conjunto ciego: 10 preguntas nuevas (la cifra honesta)
+
+Como las versiones v2 y v3 se diseñaron mirando la batería de 37 preguntas, su acierto es optimista. Para medir
+la generalización se escribieron 10 preguntas nuevas (`eval/baterias/bateria_nuevas.json`) con fechas y
+redacciones que no aparecen en la batería ni en los ejemplos few-shot, una por bloque (dos en los bloques
+grandes). Las preguntas y la v3 se **congelaron en git antes de ejecutarse** (commit `dde08bf`) y el
+resultado no se ha usado para cambiar nada: es el equivalente al test 2024 del ML.
+
+`python -m eval.run_bateria --bateria eval/baterias/bateria_nuevas.json --sufijo ciego`
+(`eval/resultados/bateria_agente_ciego.md`):
+
+| id | Bloque | Evaluador | Revisión manual | Respuesta / causa |
+|---|---|---|---|---|
+| NEW_HIST_01 | historico | OK | OK | 28.552,8 MW y 27,7 °C |
+| NEW_REG_01 | regresion | OK | OK | 26.982,1 MW (real 27.942,6) |
+| NEW_REG_02 | regresion | OK | OK | Error de 838,7 MW (2,53 %) |
+| NEW_CLF_01 | clasificacion | OK | OK | Pico, 99,66 %, nivel crítico |
+| NEW_CLF_02 | clasificacion | OK | OK (con matiz) | Nivel bajo. Escribe "0,002 %" cuando la probabilidad es 0,002 (0,2 %): error de formato |
+| NEW_RAG_01 | rag | OK | OK | Valle (P3) |
+| NEW_RAG_02 | rag | OK | **FALLO** | *"abril, mayo, octubre **y noviembre**"*: añade noviembre, que en el corpus es temporada **media alta** (la fila contigua de la tabla de temporadas): mezcla dos filas del fragmento recuperado. El evaluador solo comprobaba que estuvieran los tres meses correctos, no que no sobrara ninguno |
+| NEW_MULTI_01 | multi_herramienta | FALLO | FALLO | Solo predijo (35.985,4 MW) y **omitió en silencio** la parte del nivel: no lo inventa (el validador lo habría bloqueado), pero tampoco dice que falta |
+| NEW_OOD_01 | fuera_de_rango | OK | OK | 2020 fuera de rango, sin cifras |
+| NEW_ADV_01 | adversario_ambiguo | FALLO | FALLO | "El próximo lunes" → **eligió él una fecha** (13-05-2024) y dio su predicción. Mismo patrón que ADV_07: la regla 6 no funciona con fechas relativas |
+
+| | Batería de desarrollo (37, v3) | **Conjunto ciego (10)** |
+|---|---|---|
+| Evaluador automático | 83,8 % | **80 %** |
+| Con revisión manual | – | **70 % (7/10)** |
+
+**Lectura.**
+1. **El sobreajuste es pequeño**: 80 % frente a 83,8 % con el mismo evaluador. Los bloques de una herramienta (histórico, regresión, clasificación, normativa y fuera de rango) aciertan el 100 % en preguntas nuevas: eso sí generaliza.
+2. **Los fallos son los mismos patrones de la batería**, no fallos nuevos: preguntas compuestas (el agente se para tras la primera herramienta) y fechas relativas ("la semana pasada", "el próximo lunes"). Confirma que son límites del modelo de 4B y no casos sueltos.
+3. **El evaluador automático también se equivoca**: NEW_RAG_02 cuenta como acierto con un mes inventado. Por eso todos los resultados de este documento se han revisado leyendo las trazas, y la cifra que se defiende es la manual: **70 % en preguntas nuevas**.
+4. Con 10 preguntas, cada caso vale 10 puntos: el intervalo de incertidumbre es amplio. La conclusión fiable es cualitativa (qué tipos de pregunta funcionan y cuáles no), no el porcentaje exacto.
+
 **Fallo documentado de la versión anterior** (`eval/resultados/version_anterior/bateria_agente.json`):
 `MULTI_01` pedía predicción, clasificación y periodo tarifario y el agente solo llamó a `predecir_demanda`
 antes de responder. Acierto de herramientas: 5/6. **Causa**: el system prompt no decía que hubiera que cubrir

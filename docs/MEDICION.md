@@ -507,7 +507,31 @@ agente debe dar el error que devuelve la herramienta y no ocultarlo.
 **Error sistemático nuevo: el argumento `dia`.** El modelo intenta llamar a `consultar_historico` con `{"anio", "mes", "dia"}` (CLF_05, ADV_07 y OOD_03 en §4), pero la herramienta solo acepta `fecha` para los días. Es un desajuste entre lo que el LLM "espera" y el esquema real. Corrección propuesta: aceptar `dia` en la herramienta, convirtiéndolo internamente a `fecha`. Es más robusto que intentar enseñárselo con el prompt.
 
 **Capturas antes/después** sugeridas: `CLF_01` (base: `predecir_demanda`, few_shot: `clasificar_hora_pico`) y `RAG_01` (base: llamada sin argumentos, few_shot: correcta).
-⟪PENDIENTE: capturas `docs/capturas/prompting_antes_*.png` y `prompting_despues_*.png`.⟫
+**Capturas antes/después (hechas con la v3, después de las mediciones):**
+
+| Caso | Sin few-shot (`base`) | Con few-shot |
+|---|---|---|
+| CLF_01 | Usa `predecir_demanda` **dos veces**; el validador rechaza las dos respuestas (*"Afirmas si una fecha concreta es o no hora pico sin haber llamado a clasificar_hora_pico"*) y a la tercera llama al clasificador. Correcta, pero en 6 pasos | Usa `clasificar_hora_pico` a la primera. Correcta, en 4 pasos (ver el falso positivo de abajo) |
+| RAG_01 | Correcta a la primera | Correcta a la primera |
+
+Lectura: en la medición de la v1 (sin validador v3), CLF_01 en `base` era un fallo directo. Ahora el prompt sigue
+eligiendo mal la herramienta, pero **el código impide que el error llegue al usuario**, a cambio de más pasos.
+RAG_01 en `base` ya no falla porque el prompt base incluye ahora la regla 10 (elección de herramienta), añadida
+en la v2.
+
+**Falso positivo del validador encontrado en la captura "después" de CLF_01.** El modelo escribe la probabilidad
+0,9964 como "99.64%" y el validador la rechaza: *"Las cifras ['99.64'] no aparecen en ninguna OBSERVACIÓN"*.
+Causa: `interpretaciones_numero("99.64")` devuelve {99,64; 9.964}, porque en español el punto puede separar miles.
+La lectura 9.964 supera el umbral de 1.000 y se trata como posible cifra de demanda. Ninguna de las dos
+lecturas está en la observación, porque allí la probabilidad aparece como fracción (0,9964), así que se rechaza.
+Coste: un paso más; la respuesta final es correcta. No apareció en las 185 respuestas revisadas porque en ellas
+la probabilidad se escribía como "0,9964" o "99,6 %". Corrección propuesta (no aplicada, para no cambiar el
+sistema que se midió): aceptar como respaldadas las fracciones de las observaciones multiplicadas por 100.
+
+![Sin few-shot: herramienta equivocada, el validador la frena](capturas/prompting_antes_CLF_01.png)
+![Con few-shot: herramienta correcta a la primera](capturas/prompting_despues_CLF_01.png)
+![RAG_01 sin few-shot](capturas/prompting_antes_RAG_01.png)
+![RAG_01 con few-shot](capturas/prompting_despues_RAG_01.png)
 
 **Referencia de la versión anterior** (6 preguntas, prompt sin few-shot, `version_anterior/comparativa_prompting.json`):
 zero-shot 83 % de acierto de herramientas y CoT 100 %, a costa de 2,50 pasos frente a 1,83 y 51,2 s frente a

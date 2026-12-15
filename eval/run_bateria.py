@@ -20,6 +20,7 @@ Uso (desde la raíz del proyecto; requiere Ollama):
     python -m eval.run_bateria --ids MULTI_01 OOD_01 --verbose
 """
 import argparse
+from pathlib import Path
 import json
 import re
 import time
@@ -127,8 +128,8 @@ def evaluar_caso(caso: dict, res: dict) -> tuple[bool, str | None, dict]:
 
 
 def ejecutar_bateria(variante=PROMPT_VARIANTE, temperature=TEMPERATURE, seed=LLM_SEED, ids=None,
-                     plantilla="{pregunta}", sufijo="", verbose=False, guardar=True) -> dict:
-    casos = json.loads(RUTA_BATERIA.read_text(encoding="utf-8"))
+                     plantilla="{pregunta}", sufijo="", verbose=False, guardar=True, ruta_bateria=RUTA_BATERIA) -> dict:
+    casos = json.loads(Path(ruta_bateria).read_text(encoding="utf-8"))
     if ids:
         casos = [c for c in casos if c["id"] in ids]
     agente = AgenteDemandaElectrica(temperature=temperature, seed=seed, variante_prompt=variante)
@@ -220,5 +221,8 @@ if __name__ == "__main__":
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--sufijo", default="")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--bateria", default=str(RUTA_BATERIA),
+                    help="JSON de preguntas (p. ej. eval/baterias/bateria_nuevas.json, el conjunto ciego)")
     a = ap.parse_args()
-    ejecutar_bateria(a.variante, a.temperature, a.seed, a.ids, sufijo=a.sufijo, verbose=a.verbose)
+    ejecutar_bateria(a.variante, a.temperature, a.seed, a.ids, sufijo=a.sufijo, verbose=a.verbose,
+                     ruta_bateria=a.bateria)

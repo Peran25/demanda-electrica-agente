@@ -20,7 +20,7 @@ import time
 from qdrant_client import QdrantClient
 
 import src.config as cfg
-from src.config import CHUNK_OVERLAP, CHUNK_SIZE, ROOT, TOP_K
+from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNK_STRATEGY, ROOT, TOP_K
 from src.rag.buscar import buscar_en
 from src.rag.chunking import CONFIGURACIONES_COMPARADAS, cargar_y_trocear_corpus, estadisticas
 from src.rag.indexar import construir_indice
@@ -94,10 +94,10 @@ def main():
     args = ap.parse_args()
     casos = json.loads(RUTA_BATERIA.read_text(encoding="utf-8"))
 
-    configs = [("secciones", CHUNK_SIZE, CHUNK_OVERLAP, True)]
+    configs = [(CHUNK_STRATEGY, CHUNK_SIZE, CHUNK_OVERLAP, True)]
     if not args.solo_actual:
         configs = [(e, s, o, True) for e, s, o in CONFIGURACIONES_COMPARADAS]
-        configs.append(("secciones", CHUNK_SIZE, CHUNK_OVERLAP, False))  # ablación de prefijos
+        configs.append((CHUNK_STRATEGY, CHUNK_SIZE, CHUNK_OVERLAP, False))  # ablación de prefijos
 
     resultados = []
     for est, size, ov, pref in configs:
@@ -116,9 +116,9 @@ def main():
         lineas.append(f"| {r['estrategia']} | {r['chunk_size']} | {r['overlap']} | {'sí' if r['prefijos_nomic'] else 'no'} "
                       f"| {r['chunking']['n_chunks']} | {r['hit@1']} | {r[f'hit@{K}']} | {r['MRR']} "
                       f"| {r['score_max_medio_dominio']} | {r['score_max_medio_fuera_dominio']} |")
-    actual = next(r for r in resultados if r["estrategia"] == "secciones" and r["chunk_size"] == CHUNK_SIZE
+    actual = next(r for r in resultados if r["estrategia"] == CHUNK_STRATEGY and r["chunk_size"] == CHUNK_SIZE
                   and r["prefijos_nomic"])
-    lineas += ["", f"## Fallos de la configuración actual (secciones, {CHUNK_SIZE}/{CHUNK_OVERLAP})", "",
+    lineas += ["", f"## Fallos de la configuración actual ({CHUNK_STRATEGY}, {CHUNK_SIZE}/{CHUNK_OVERLAP})", "",
                "| id | bloque | posición | fuente top-1 |", "|---|---|---|---|"]
     lineas += [f"| {f['id']} | {f['bloque']} | {f['posicion'] or 'no recuperado'} | {f['top1_fuente']} |"
                for f in actual["fallos"]] or ["| - | - | - | - |"]

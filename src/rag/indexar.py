@@ -7,7 +7,7 @@ import ollama
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
-from src.config import CHUNK_OVERLAP, CHUNK_SIZE, COLECCION, EMBEDDING_MODEL, PREFIJO_DOCUMENTO, QDRANT_PATH
+from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNK_STRATEGY, COLECCION, EMBEDDING_MODEL, PREFIJO_DOCUMENTO, QDRANT_PATH
 from src.rag.chunking import cargar_y_trocear_corpus, estadisticas
 
 
@@ -43,7 +43,7 @@ def indexar_corpus() -> int:
     chunks = cargar_y_trocear_corpus()
     if not chunks:
         raise SystemExit("No hay archivos .md o .txt en data/corpus/ (LICENCIAS.md se excluye).")
-    print(f"Chunking: {estadisticas(chunks)} (size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP})")
+    print(f"Chunking: {estadisticas(chunks)} (estrategia={CHUNK_STRATEGY}, size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP})")
     print(f"Generando embeddings ({EMBEDDING_MODEL}) para {len(chunks)} fragmentos...")
     QDRANT_PATH.mkdir(parents=True, exist_ok=True)
     cliente = QdrantClient(path=str(QDRANT_PATH))

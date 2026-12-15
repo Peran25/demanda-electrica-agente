@@ -2,11 +2,13 @@
 
 Dos estrategias, para poder compararlas (eval/run_rag.py):
 
-- "secciones" (por defecto): corta por encabezados markdown (#, ##) y solo subdivide
+- "secciones": corta por encabezados markdown (#, ##) y solo subdivide
   una sección si supera CHUNK_SIZE, por párrafos y con solapamiento. Cada fragmento
   lleva delante "Documento > Sección" para que no pierda el contexto al recuperarse.
 - "fijo": ventana de CHUNK_SIZE caracteres con CHUNK_OVERLAP de solapamiento,
   intentando cortar en párrafo o punto. Es la estrategia base de clase.
+
+La que se usa la fija config.CHUNK_STRATEGY (hoy "fijo", 1000/100, elegida por hit@1 y MRR).
 
 Uso (desde la raíz del proyecto):
     python -m src.rag.chunking                    # estadísticas con la config actual
@@ -16,11 +18,11 @@ import argparse
 import re
 from pathlib import Path
 
-from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CORPUS_DIR
+from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNK_STRATEGY, CORPUS_DIR
 
 ARCHIVOS_EXCLUIDOS = {"LICENCIAS.md", ".gitkeep"}
 EXTENSIONES_VALIDAS = {".md", ".txt"}
-ESTRATEGIA_POR_DEFECTO = "secciones"
+ESTRATEGIA_POR_DEFECTO = CHUNK_STRATEGY
 
 
 def _limpiar_texto(texto: str) -> str:

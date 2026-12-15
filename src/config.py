@@ -6,7 +6,7 @@ Cambios típicos en la defensa y qué hay que relanzar después:
 |------------------------------------------|-----------------------------|--------------------------------------------|
 | Modelo LLM / temperature / seed          | LLM_MODEL, TEMPERATURE, ... | nada (se lee en cada consulta)             |
 | Con o sin few-shot en el system prompt   | PROMPT_VARIANTE             | nada                                       |
-| Tamaño de fragmento / solapamiento       | CHUNK_SIZE, CHUNK_OVERLAP   | python -m src.rag.indexar                  |
+| Estrategia / tamaño / solapamiento       | CHUNK_STRATEGY, CHUNK_SIZE, CHUNK_OVERLAP | python -m src.rag.indexar                  |
 | Nº de fragmentos recuperados             | TOP_K                       | nada                                       |
 | Horizonte de predicción (h1 / h24)       | HORIZONTE                   | python -m src.ml.regresion / clasificacion |
 | Modelo de ML que usa el agente           | MODELO_*                    | nada (si ya se entrenaron todos)           |
@@ -76,8 +76,11 @@ MODELO_MULTICLASE = "auto"
 # --------------------------------------------------------------------------
 EMBEDDING_MODEL = "nomic-embed-text"
 COLECCION = "normativa_electrica"
-CHUNK_SIZE = 600
-CHUNK_OVERLAP = 80
+# Estrategia elegida por medición (eval/run_rag.py, ver DECISIONES §7):
+# fijo 1000/100 -> hit@1 0,792 y MRR 0,826 frente a 0,583 y 0,694 de secciones 600/80.
+CHUNK_STRATEGY = "fijo"  # "fijo" o "secciones"
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 100
 TOP_K = 3
 # nomic-embed-text está entrenado con prefijos de tarea; mejoran la recuperación
 PREFIJO_DOCUMENTO = "search_document: "

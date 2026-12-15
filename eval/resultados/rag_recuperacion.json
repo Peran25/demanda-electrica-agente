@@ -1,0 +1,741 @@
+{
+  "k": 3,
+  "n_preguntas": 27,
+  "configuraciones": [
+    {
+      "estrategia": "fijo",
+      "chunk_size": 300,
+      "overlap": 50,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 74,
+        "n_documentos": 6,
+        "longitud_media": 249.4,
+        "longitud_min": 67,
+        "longitud_max": 300
+      },
+      "hit@1": 0.583,
+      "hit@3": 0.75,
+      "MRR": 0.66,
+      "score_max_medio_dominio": 0.7602,
+      "score_max_medio_fuera_dominio": 0.6235,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 0.75,
+          "hit@3": 0.75
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.167,
+          "hit@3": 0.167
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 1.0
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.833,
+          "hit@3": 1.0
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 0.667,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7219,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R02",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7916,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7748,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R04",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7277,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R06",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.745,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R08",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7078,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7756,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R14",
+          "bloque": "demanda",
+          "posicion": null,
+          "score_max": 0.8159,
+          "top1_fuente": "records_y_factores_demanda_peninsular.md"
+        },
+        {
+          "id": "R18",
+          "bloque": "srad",
+          "posicion": 2,
+          "score_max": 0.7725,
+          "top1_fuente": "respuesta_activa_demanda_srad.md"
+        },
+        {
+          "id": "R22",
+          "bloque": "sistema",
+          "posicion": 3,
+          "score_max": 0.7356,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        }
+      ],
+      "segundos": 17.5
+    },
+    {
+      "estrategia": "fijo",
+      "chunk_size": 600,
+      "overlap": 80,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 37,
+        "n_documentos": 6,
+        "longitud_media": 474.8,
+        "longitud_min": 86,
+        "longitud_max": 600
+      },
+      "hit@1": 0.667,
+      "hit@3": 0.875,
+      "MRR": 0.764,
+      "score_max_medio_dominio": 0.7589,
+      "score_max_medio_fuera_dominio": 0.613,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.333,
+          "hit@3": 0.667
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.2,
+          "hit@3": 0.8
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": 3,
+          "score_max": 0.6931,
+          "top1_fuente": "records_y_factores_demanda_peninsular.md"
+        },
+        {
+          "id": "R02",
+          "bloque": "peajes_2_0TD",
+          "posicion": 2,
+          "score_max": 0.7591,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7711,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R04",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.7336,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R07",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7505,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R08",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7041,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": null,
+          "score_max": 0.7847,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R11",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7266,
+          "top1_fuente": "sistema_modelos_y_definiciones.md"
+        }
+      ],
+      "segundos": 18.0
+    },
+    {
+      "estrategia": "fijo",
+      "chunk_size": 1000,
+      "overlap": 100,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 22,
+        "n_documentos": 6,
+        "longitud_media": 759.8,
+        "longitud_min": 413,
+        "longitud_max": 993
+      },
+      "hit@1": 0.792,
+      "hit@3": 0.875,
+      "MRR": 0.826,
+      "score_max_medio_dominio": 0.7411,
+      "score_max_medio_fuera_dominio": 0.5982,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 0.75,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.667,
+          "hit@3": 0.833
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.8,
+          "hit@3": 0.8
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.833,
+          "hit@3": 0.833
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6856,
+          "top1_fuente": "records_y_factores_demanda_peninsular.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": 3,
+          "score_max": 0.7578,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": null,
+          "score_max": 0.7707,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R15",
+          "bloque": "demanda",
+          "posicion": 2,
+          "score_max": 0.6554,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        },
+        {
+          "id": "R24",
+          "bloque": "sistema",
+          "posicion": null,
+          "score_max": 0.6839,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        }
+      ],
+      "segundos": 15.2
+    },
+    {
+      "estrategia": "secciones",
+      "chunk_size": 300,
+      "overlap": 50,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 68,
+        "n_documentos": 6,
+        "longitud_media": 325.4,
+        "longitud_min": 168,
+        "longitud_max": 435
+      },
+      "hit@1": 0.625,
+      "hit@3": 0.833,
+      "MRR": 0.722,
+      "score_max_medio_dominio": 0.7565,
+      "score_max_medio_fuera_dominio": 0.628,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 0.75,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.333,
+          "hit@3": 0.5
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 0.8
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.833,
+          "hit@3": 1.0
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 0.667,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6966,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R02",
+          "bloque": "peajes_2_0TD",
+          "posicion": 2,
+          "score_max": 0.7593,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.772,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R04",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6675,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R08",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7094,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": null,
+          "score_max": 0.8202,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R14",
+          "bloque": "demanda",
+          "posicion": 2,
+          "score_max": 0.8117,
+          "top1_fuente": "records_y_factores_demanda_peninsular.md"
+        },
+        {
+          "id": "R16",
+          "bloque": "srad",
+          "posicion": 3,
+          "score_max": 0.8283,
+          "top1_fuente": "respuesta_activa_demanda_srad.md"
+        },
+        {
+          "id": "R24",
+          "bloque": "sistema",
+          "posicion": 2,
+          "score_max": 0.6758,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        }
+      ],
+      "segundos": 20.5
+    },
+    {
+      "estrategia": "secciones",
+      "chunk_size": 600,
+      "overlap": 80,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 37,
+        "n_documentos": 6,
+        "longitud_media": 477.5,
+        "longitud_min": 256,
+        "longitud_max": 703
+      },
+      "hit@1": 0.583,
+      "hit@3": 0.833,
+      "MRR": 0.694,
+      "score_max_medio_dominio": 0.7529,
+      "score_max_medio_fuera_dominio": 0.6026,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.333,
+          "hit@3": 0.667
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 0.8
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.5,
+          "hit@3": 0.833
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 0.667,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6966,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R02",
+          "bloque": "peajes_2_0TD",
+          "posicion": 2,
+          "score_max": 0.7583,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": 3,
+          "score_max": 0.7712,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R04",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6691,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R08",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7054,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": null,
+          "score_max": 0.7994,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R16",
+          "bloque": "srad",
+          "posicion": 2,
+          "score_max": 0.8281,
+          "top1_fuente": "respuesta_activa_demanda_srad.md"
+        },
+        {
+          "id": "R19",
+          "bloque": "sistema",
+          "posicion": 2,
+          "score_max": 0.7763,
+          "top1_fuente": "sistema_modelos_y_definiciones.md"
+        },
+        {
+          "id": "R22",
+          "bloque": "sistema",
+          "posicion": 3,
+          "score_max": 0.7495,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        },
+        {
+          "id": "R24",
+          "bloque": "sistema",
+          "posicion": null,
+          "score_max": 0.6642,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        }
+      ],
+      "segundos": 14.1
+    },
+    {
+      "estrategia": "secciones",
+      "chunk_size": 1000,
+      "overlap": 100,
+      "prefijos_nomic": true,
+      "chunking": {
+        "n_chunks": 32,
+        "n_documentos": 6,
+        "longitud_media": 525.3,
+        "longitud_min": 256,
+        "longitud_max": 967
+      },
+      "hit@1": 0.625,
+      "hit@3": 0.833,
+      "MRR": 0.722,
+      "score_max_medio_dominio": 0.7521,
+      "score_max_medio_fuera_dominio": 0.6011,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 1.0,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.333,
+          "hit@3": 0.667
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.6,
+          "hit@3": 0.8
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.667,
+          "hit@3": 0.833
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 0.667,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6966,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R02",
+          "bloque": "peajes_2_0TD",
+          "posicion": 2,
+          "score_max": 0.7583,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": 3,
+          "score_max": 0.7712,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R04",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6691,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R08",
+          "bloque": "peajes_6_periodos",
+          "posicion": 2,
+          "score_max": 0.7054,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": null,
+          "score_max": 0.7994,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R16",
+          "bloque": "srad",
+          "posicion": 2,
+          "score_max": 0.8281,
+          "top1_fuente": "respuesta_activa_demanda_srad.md"
+        },
+        {
+          "id": "R22",
+          "bloque": "sistema",
+          "posicion": 2,
+          "score_max": 0.7392,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        },
+        {
+          "id": "R24",
+          "bloque": "sistema",
+          "posicion": null,
+          "score_max": 0.6642,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        }
+      ],
+      "segundos": 15.0
+    },
+    {
+      "estrategia": "fijo",
+      "chunk_size": 1000,
+      "overlap": 100,
+      "prefijos_nomic": false,
+      "chunking": {
+        "n_chunks": 22,
+        "n_documentos": 6,
+        "longitud_media": 759.8,
+        "longitud_min": 413,
+        "longitud_max": 993
+      },
+      "hit@1": 0.75,
+      "hit@3": 0.917,
+      "MRR": 0.819,
+      "score_max_medio_dominio": 0.7362,
+      "score_max_medio_fuera_dominio": 0.5891,
+      "por_bloque": {
+        "demanda": {
+          "n": 4,
+          "hit@1": 0.75,
+          "hit@3": 1.0
+        },
+        "peajes_2_0TD": {
+          "n": 6,
+          "hit@1": 0.667,
+          "hit@3": 0.833
+        },
+        "peajes_6_periodos": {
+          "n": 5,
+          "hit@1": 0.8,
+          "hit@3": 1.0
+        },
+        "sistema": {
+          "n": 6,
+          "hit@1": 0.833,
+          "hit@3": 0.833
+        },
+        "srad": {
+          "n": 3,
+          "hit@1": 0.667,
+          "hit@3": 1.0
+        }
+      },
+      "fallos": [
+        {
+          "id": "R01",
+          "bloque": "peajes_2_0TD",
+          "posicion": null,
+          "score_max": 0.6805,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R03",
+          "bloque": "peajes_2_0TD",
+          "posicion": 3,
+          "score_max": 0.7634,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R09",
+          "bloque": "peajes_6_periodos",
+          "posicion": 3,
+          "score_max": 0.7571,
+          "top1_fuente": "peajes_2_0TD_tres_periodos.md"
+        },
+        {
+          "id": "R13",
+          "bloque": "demanda",
+          "posicion": 2,
+          "score_max": 0.7304,
+          "top1_fuente": "peajes_3_0TD_seis_periodos_temporadas.md"
+        },
+        {
+          "id": "R17",
+          "bloque": "srad",
+          "posicion": 2,
+          "score_max": 0.6778,
+          "top1_fuente": "respuesta_activa_demanda_srad.md"
+        },
+        {
+          "id": "R24",
+          "bloque": "sistema",
+          "posicion": null,
+          "score_max": 0.6868,
+          "top1_fuente": "sistema_datos_y_variables.md"
+        }
+      ],
+      "segundos": 13.2
+    }
+  ]
+}

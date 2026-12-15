@@ -10,7 +10,7 @@ Trabajo de fin de curso. Cuenta para *Modelos de Inteligencia Artificial* (LLM, 
 |---|---|---|
 | **Regresión** | Predice la demanda horaria del día siguiente (h24) con lineal, polinómica, árbol, MLP y dos ensembles, frente a baselines | `src/ml/regresion.py`, `src/ml/baselines.py` |
 | **Clasificación** | Hora pico crítica (binaria, desbalanceada, umbral elegido en validación) y nivel de demanda (multiclase) | `src/ml/clasificacion.py` |
-| **RAG** | Peajes, periodos, récords, SRAD y definiciones del sistema; Qdrant + nomic-embed-text, chunking por secciones | `src/rag/`, `data/corpus/` |
+| **RAG** | Peajes, periodos, récords, SRAD y definiciones del sistema; Qdrant + nomic-embed-text, chunking fijo 1000/100 (elegido midiendo 6 configuraciones) | `src/rag/`, `data/corpus/` |
 | **Agente** | Bucle ReAct con 4 herramientas, few-shot, validación de formato y control de cifras inventadas | `src/agent/` |
 | **Evaluación** | Batería del agente (37 casos, 7 bloques), batería del RAG (27), prompting, temperature/seed y 18 tests | `eval/`, `tests/` |
 
@@ -109,7 +109,7 @@ Guarda **todos** los modelos en `models/<horizonte>/` (`.joblib`, no versionados
 python -m src.rag.indexar
 ```
 
-Divide los 6 documentos de `data/corpus/` por secciones (600 caracteres, solapamiento de 80), calcula los embeddings con `nomic-embed-text` (con los prefijos `search_document:`/`search_query:`) y los guarda en una base Qdrant local (`qdrant_db/`, no versionada). Hay que reindexar solo si cambian el corpus, `CHUNK_SIZE` o `CHUNK_OVERLAP`.
+Divide los 6 documentos de `data/corpus/` en ventanas de 1000 caracteres con 100 de solapamiento (22 fragmentos; la estrategia se elige con `CHUNK_STRATEGY`), calcula los embeddings con `nomic-embed-text` (con los prefijos `search_document:`/`search_query:`) y los guarda en una base Qdrant local (`qdrant_db/`, no versionada). Hay que reindexar solo si cambian el corpus, `CHUNK_STRATEGY`, `CHUNK_SIZE` o `CHUNK_OVERLAP`.
 
 ### 8. Lanzar el agente
 
@@ -140,6 +140,7 @@ Cada script deja un `.json` y un `.md` con tablas en `eval/resultados/`. Todas l
 | Predecir a 1 hora | `HORIZONTE = "h1"` | nada si ya entrenaste h1 |
 | Pico = percentil 90 | `PERCENTIL_PICO = 0.90` | `python -m src.ml.clasificacion` |
 | Fragmentos más pequeños | `CHUNK_SIZE = 300` | `python -m src.rag.indexar` |
+| Volver al chunking por secciones | `CHUNK_STRATEGY = "secciones"`, `CHUNK_SIZE = 600`, `CHUNK_OVERLAP = 80` | `python -m src.rag.indexar` |
 | Quitar el few-shot | `PROMPT_VARIANTE = "base"` | nada |
 | Más creatividad | `TEMPERATURE = 0.8` | nada |
 | Añadir un documento al RAG | dejar un `.md` en `data/corpus/` | `python -m src.rag.indexar` |

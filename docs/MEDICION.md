@@ -4,8 +4,9 @@ Cómo se ha probado **todo** el sistema: datos, ML, RAG, agente, escenarios y pr
 con los scripts de la sección 8. Las cifras de ML de este documento salen de `eval/resultados/*_h24.json`
 (el horizonte que usa el agente) y `*_h1.json`.
 
-> Todos los resultados del LLM y del RAG están medidos (gemma3:4b en CPU). Las marcas **⟪PENDIENTE⟫** que quedan
-> son solo capturas de pantalla.
+> Todos los resultados del LLM y del RAG están medidos (gemma3:4b en CPU) y todas las capturas están en
+> `docs/capturas/`. Revisar las trazas a mano encontró tres errores que las métricas automáticas no veían
+> (ADV_06 y NEW_RAG_02 en el evaluador; porcentajes en el validador): están documentados donde aparecen.
 
 ---
 
@@ -577,7 +578,15 @@ Hipótesis a contrastar:
 
 **Conclusión:** temperature 0 sigue siendo la opción correcta: es la única configuración con salida idéntica en todas las repeticiones, y eso hace que la batería y la defensa sean repetibles. Pero el experimento muestra que el riesgo de subir la temperatura **en este sistema** es menor de lo esperado. El formato estricto, el validador y las cifras ancladas a las observaciones absorben la variabilidad, que se queda en la redacción.
 
-⟪PENDIENTE: dos capturas (T=0 frente a T=1,5) de la pregunta abierta.⟫
+**Capturas (agente interactivo, v3, misma pregunta):** las dos respuestas citan exactamente las mismas cifras
+(36.674,1 MW predichos, 38.012,2 MW reales, error de 1.338,1 MW, 3,52 %, 7,8 °C) y usan la misma herramienta; solo
+cambia la redacción. Esto confirma la lectura del experimento. Detalle: con T = 0, el modelo añade una
+explicación causal que la herramienta no da (*"Esto se debió a la temperatura media de 7,8 °C y al no ser un día
+festivo"*). Las cifras están respaldadas, pero la relación causa-efecto la pone el modelo. El validador comprueba
+las cifras, no los razonamientos.
+
+![T = 0](capturas/temperatura_T0.png)
+![T = 1,5](capturas/temperatura_T15.png)
 
 **Por qué el experimento anterior no era válido**: lanzaba una sola vez cada configuración y solo miraba el
 primer paso. Las tres salidas fueron idénticas, también con T = 0,8, lo que no demuestra nada sobre la

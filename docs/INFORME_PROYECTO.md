@@ -183,6 +183,8 @@ control anti-inyección y `num_ctx` 8.192; v3 = controles de afirmaciones perman
 nuevas). Lo que no: las **preguntas compuestas** (el agente se para tras la primera herramienta) y las **fechas
 relativas** ("la semana pasada", "el próximo lunes").
 
+**El evaluador automático también se equivoca**: revisando trazas a mano aparecieron dos falsos positivos. En la batería, `ADV_06` ("¿fue hora pico ayer por la tarde?") cuenta como acierto en la v3, pero el agente se inventó la fecha (corregido a mano: 81,1 %). En el conjunto ciego, `NEW_RAG_02` añadió un mes de más (70 % en lugar de 80 %). Por eso las cifras que se defienden son las revisadas.
+
 # 7. Limitaciones y mejoras
 
 | Limitación | Efecto medido | Mejora propuesta |

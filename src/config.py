@@ -91,6 +91,9 @@ PREFIJO_CONSULTA = "search_query: "
 # --------------------------------------------------------------------------
 LLM_MODEL = "gemma3:4b"
 TEMPERATURE = 0.0
+# Ventana de contexto: con 4.096 (valor por defecto de Ollama) una pregunta compuesta con 3 fragmentos
+# del RAG llega a ~3.200 tokens y se arriesga a que Ollama recorte el contexto sin avisar.
+LLM_NUM_CTX = 8192
 LLM_SEED = 42
 PROMPT_VARIANTE = "few_shot"  # "few_shot" | "base"
 MAX_PASOS_AGENTE = 6

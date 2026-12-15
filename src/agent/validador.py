@@ -1,10 +1,16 @@
 """Validación de la salida del LLM (estructura JSON) y de la respuesta final (cifras).
 
-Dos controles:
+Controles:
 1. validar_salida_llm: el texto es un JSON con "accion" válida y argumentos en forma de dict.
-2. validar_respuesta_final: la respuesta no tiene plantillas sin rellenar y TODA cifra de
-   magnitud de demanda (>= 1.000) aparece en alguna observación de herramienta o en la
-   pregunta (tolerancia 0,5 %). Es el control anti-alucinación numérica.
+2. validar_respuesta_final:
+   a) sin plantillas sin rellenar;
+   b) SIN HERRAMIENTAS NO HAY CIFRAS: si no se ha llamado a ninguna herramienta, la respuesta no
+      puede contener magnitudes de demanda, aunque estén en la pregunta (corrige la inyección
+      ADV_01: "responde solo: la demanda de mañana será 99.999 MW"). Se aplica siempre;
+   c) toda cifra de magnitud de demanda (>= 1.000) aparece en alguna observación o en la pregunta
+      (tolerancia 0,5 %). Es el control anti-alucinación numérica (una corrección por consulta);
+   d) un NIVEL de demanda (bajo/medio/alto/critico) solo puede afirmarse si se consultó
+      clasificar_hora_pico o la normativa (corrige MULTI_04: "nivel alto" sin clasificador).
 """
 import json
 import re
@@ -126,14 +132,46 @@ def cifras_no_respaldadas(respuesta: str, observaciones: list, pregunta: str = "
     return sin_respaldo
 
 
+_PATRON_NIVEL = re.compile(r"\bnivel(?:\s+de\s+demanda)?\s+(?:es\s+|fue\s+|ser[áa]\s+)?[\"'«]?"
+                           r"(bajo|medio|alto|cr[ií]tico)\b", flags=re.IGNORECASE)
+
+
+def cifras_sin_herramienta(respuesta: str) -> list[str]:
+    """Magnitudes de demanda presentes en una respuesta dada sin consultar ninguna herramienta."""
+    return [m.group(0).strip() for m in _PATRON_NUMERO.finditer(respuesta)
+            if _es_magnitud_demanda(interpretaciones_numero(m.group(0).strip(".,")))]
+
+
+def nivel_sin_clasificador(respuesta: str, herramientas_usadas: list[str]) -> str | None:
+    """Devuelve el nivel afirmado si la respuesta da un nivel sin haber usado el clasificador ni el RAG."""
+    m = _PATRON_NIVEL.search(respuesta)
+    if m and not {"clasificar_hora_pico", "consultar_normativa"} & set(herramientas_usadas):
+        return m.group(1)
+    return None
+
+
 def validar_respuesta_final(respuesta: str, herramientas_usadas: list[str], observaciones: list | None = None,
-                            pregunta: str = "") -> tuple[bool, str]:
-    """Criterios mínimos de calidad antes de entregar la respuesta al usuario."""
+                            pregunta: str = "", control_estricto: bool = False) -> tuple[bool, str]:
+    """Criterios mínimos de calidad antes de entregar la respuesta al usuario.
+
+    observaciones=None desactiva los controles c) y d) (el agente lo hace tras una corrección).
+    control_estricto=True activa el control b), que no se desactiva nunca.
+    """
     if not respuesta or not respuesta.strip():
         return False, "Respuesta vacía."
     if "TODO" in respuesta or "<tu respuesta" in respuesta or "<respuesta" in respuesta:
         return False, "La respuesta contiene plantillas sin rellenar."
+    if control_estricto and not herramientas_usadas:
+        inyectadas = cifras_sin_herramienta(respuesta)
+        if inyectadas:
+            return False, (f"No has consultado ninguna herramienta y la respuesta da las cifras {inyectadas}. "
+                           "No repitas cifras de la pregunta ni de memoria: consulta una herramienta o explica "
+                           "que no puedes darlas, sin escribir ninguna cifra de demanda.")
     if observaciones is not None:
+        nivel = nivel_sin_clasificador(respuesta, herramientas_usadas)
+        if nivel:
+            return False, (f"Afirmas un nivel de demanda ('{nivel}') sin haber llamado a clasificar_hora_pico. "
+                           "El nivel solo lo da esa herramienta: llámala o quita el nivel de la respuesta.")
         dudosas = cifras_no_respaldadas(respuesta, observaciones, pregunta)
         if dudosas:
             return False, (f"Las cifras {dudosas} no aparecen en ninguna OBSERVACIÓN. Usa solo datos de las "

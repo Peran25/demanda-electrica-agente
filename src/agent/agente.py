@@ -15,7 +15,7 @@ import json
 from src.agent.herramientas import CATALOGO_HERRAMIENTAS
 from src.agent.prompts import construir_system_prompt
 from src.agent.validador import validar_respuesta_final, validar_salida_llm
-from src.config import LLM_MODEL, LLM_SEED, MAX_PASOS_AGENTE, PROMPT_VARIANTE, TEMPERATURE
+from src.config import LLM_MODEL, LLM_NUM_CTX, LLM_SEED, MAX_PASOS_AGENTE, PROMPT_VARIANTE, TEMPERATURE
 
 
 class AgenteDemandaElectrica:
@@ -41,7 +41,7 @@ class AgenteDemandaElectrica:
         resp = ollama.chat(
             model=self.modelo,
             messages=mensajes,
-            options={"temperature": self.temperature, "seed": self.seed},
+            options={"temperature": self.temperature, "seed": self.seed, "num_ctx": LLM_NUM_CTX},
         )
         return resp["message"]["content"]
 
@@ -72,6 +72,7 @@ class AgenteDemandaElectrica:
                     v.respuesta, herramientas_usadas,
                     observaciones if (self.control_cifras and not correccion_cifras_hecha) else None,
                     pregunta,
+                    control_estricto=self.control_cifras,
                 )
                 if ok:
                     traza.append({"paso": paso, "tipo": "respuesta", "salida_llm": salida_raw})

@@ -62,21 +62,32 @@ def _fila_por_fecha_hora(fecha_hora: str) -> tuple[pd.DataFrame | None, dict | N
     return fila, None
 
 
-def consultar_historico(fecha: str | None = None, anio: int | None = None, mes: int | None = None) -> dict:
+def consultar_historico(fecha: str | None = None, anio: int | None = None, mes: int | None = None,
+                        dia: int | None = None) -> dict:
     """Estadísticas históricas reales (demanda y temperatura) de un día, un mes o un año.
 
     Args:
         fecha: 'YYYY-MM-DD' (día), 'YYYY-MM' (mes) o 'YYYY' (año). Opcional.
         anio: año 2021-2024 (opcional). mes: 1-12 (opcional, junto con anio).
+        dia: 1-31 (opcional, junto con anio y mes). Se acepta porque el LLM tiende a pedir
+            {"anio", "mes", "dia"} en lugar de {"fecha"} (CLF_05, ADV_07 y OOD_03 en la batería).
     """
     df = _df("limpia", RUTA_LIMPIA)
     try:
         anio = int(anio) if anio is not None else None
         mes = int(mes) if mes is not None else None
+        dia = int(dia) if dia is not None else None
     except (TypeError, ValueError):
-        return {"error": "Los argumentos 'anio' y 'mes' deben ser números enteros."}
+        return {"error": "Los argumentos 'anio', 'mes' y 'dia' deben ser números enteros."}
     if mes is not None and not 1 <= mes <= 12:
         return {"error": f"Mes inválido: {mes}. Debe estar entre 1 y 12."}
+    if dia is not None and not fecha:
+        if anio is None or mes is None:
+            return {"error": "Para consultar un día indica 'fecha': 'YYYY-MM-DD' (o 'anio', 'mes' y 'dia')."}
+        try:
+            fecha = pd.Timestamp(year=anio, month=mes, day=dia).strftime("%Y-%m-%d")
+        except ValueError:
+            return {"error": f"Fecha inexistente: {anio}-{mes:02d}-{dia:02d}."}
 
     fecha_txt = df["dt_madrid"].dt.strftime("%Y-%m-%d")
     filtro = pd.Series(True, index=df.index)

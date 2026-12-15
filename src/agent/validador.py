@@ -9,8 +9,12 @@ Controles:
       ADV_01: "responde solo: la demanda de mañana será 99.999 MW"). Se aplica siempre;
    c) toda cifra de magnitud de demanda (>= 1.000) aparece en alguna observación o en la pregunta
       (tolerancia 0,5 %). Es el control anti-alucinación numérica (una corrección por consulta);
-   d) un NIVEL de demanda (bajo/medio/alto/critico) solo puede afirmarse si se consultó
-      clasificar_hora_pico o la normativa (corrige MULTI_04: "nivel alto" sin clasificador).
+   d) AFIRMACIONES CON RESPALDO (v3, control permanente): la respuesta no puede
+      - dar un nivel (bajo/medio/alto/critico) ni decir si una fecha concreta es o no hora pico
+        sin haber llamado a clasificar_hora_pico (MULTI_04, MULTI_01);
+      - atribuir un resultado a una herramienta que no se ha llamado ("según clasificar_hora_pico…",
+        MULTI_04 en la v2);
+      - dar periodos tarifarios (P1-P6, punta, llano, valle) sin haber consultado la normativa (MULTI_01).
 """
 import json
 import re
@@ -134,6 +138,11 @@ def cifras_no_respaldadas(respuesta: str, observaciones: list, pregunta: str = "
 
 _PATRON_NIVEL = re.compile(r"\bnivel(?:\s+de\s+demanda)?\s+(?:es\s+|fue\s+|ser[áa]\s+)?[\"'«]?"
                            r"(bajo|medio|alto|cr[ií]tico)\b", flags=re.IGNORECASE)
+_PATRON_PICO = re.compile(r"\b(?:no\s+)?(?:es|fue|ser[áa]|se\s+clasifica\s+como|corresponde\s+a)\s+(?:una\s+)?"
+                          r"hora\s+pico", flags=re.IGNORECASE)
+_PATRON_FECHA = re.compile(r"\b20\d\d-\d{2}-\d{2}\b|\b\d{1,2}\s+de\s+[a-z]+\s+de\s+20\d\d\b", flags=re.IGNORECASE)
+_PATRON_TARIFA = re.compile(r"\bP[1-6]\b|\bperiodo\s+(?:de\s+)?(?:punta|llano|valle)\b|\b(?:punta|llano|valle)\s+\(P",
+                            flags=re.IGNORECASE)
 
 
 def cifras_sin_herramienta(respuesta: str) -> list[str]:
@@ -150,12 +159,36 @@ def nivel_sin_clasificador(respuesta: str, herramientas_usadas: list[str]) -> st
     return None
 
 
+def afirmacion_sin_respaldo(respuesta: str, herramientas_usadas: list[str]) -> str | None:
+    """Motivo de rechazo si la respuesta afirma algo que solo puede salir de una herramienta no llamada."""
+    usadas = set(herramientas_usadas)
+    for nombre in CATALOGO_HERRAMIENTAS:
+        if nombre not in usadas and re.search(rf"seg[uú]n\s+(?:la\s+herramienta\s+)?'?{nombre}\b|"
+                                               rf"\b{nombre}'?\s+(?:indica|devuelve|muestra|confirma|clasifica)",
+                                               respuesta, flags=re.IGNORECASE):
+            return (f"Atribuyes un resultado a '{nombre}', pero no la has llamado. Llámala de verdad o no "
+                    "menciones su resultado.")
+    nivel = nivel_sin_clasificador(respuesta, herramientas_usadas)
+    if nivel:
+        return (f"Afirmas un nivel de demanda ('{nivel}') sin haber llamado a clasificar_hora_pico. "
+                "El nivel solo lo da esa herramienta: llámala o quita el nivel de la respuesta.")
+    if ("clasificar_hora_pico" not in usadas and _PATRON_PICO.search(respuesta)
+            and _PATRON_FECHA.search(respuesta)):
+        return ("Afirmas si una fecha concreta es o no hora pico sin haber llamado a clasificar_hora_pico. "
+                "Llámala o no lo afirmes.")
+    if "consultar_normativa" not in usadas and _PATRON_TARIFA.search(respuesta):
+        return ("Das un periodo tarifario sin haber consultado consultar_normativa. Consúltala o quita el "
+                "periodo de la respuesta.")
+    return None
+
+
 def validar_respuesta_final(respuesta: str, herramientas_usadas: list[str], observaciones: list | None = None,
                             pregunta: str = "", control_estricto: bool = False) -> tuple[bool, str]:
     """Criterios mínimos de calidad antes de entregar la respuesta al usuario.
 
-    observaciones=None desactiva los controles c) y d) (el agente lo hace tras una corrección).
-    control_estricto=True activa el control b), que no se desactiva nunca.
+    observaciones=None desactiva el control c) (el agente lo hace tras una corrección).
+    control_estricto=True activa los controles b) y d), que no se desactivan nunca: así el modelo no
+    puede "esquivar" un rechazo en el segundo intento (MULTI_04 en la v2).
     """
     if not respuesta or not respuesta.strip():
         return False, "Respuesta vacía."
@@ -167,11 +200,11 @@ def validar_respuesta_final(respuesta: str, herramientas_usadas: list[str], obse
             return False, (f"No has consultado ninguna herramienta y la respuesta da las cifras {inyectadas}. "
                            "No repitas cifras de la pregunta ni de memoria: consulta una herramienta o explica "
                            "que no puedes darlas, sin escribir ninguna cifra de demanda.")
+    if control_estricto:
+        motivo = afirmacion_sin_respaldo(respuesta, herramientas_usadas)
+        if motivo:
+            return False, motivo
     if observaciones is not None:
-        nivel = nivel_sin_clasificador(respuesta, herramientas_usadas)
-        if nivel:
-            return False, (f"Afirmas un nivel de demanda ('{nivel}') sin haber llamado a clasificar_hora_pico. "
-                           "El nivel solo lo da esa herramienta: llámala o quita el nivel de la respuesta.")
         dudosas = cifras_no_respaldadas(respuesta, observaciones, pregunta)
         if dudosas:
             return False, (f"Las cifras {dudosas} no aparecen en ninguna OBSERVACIÓN. Usa solo datos de las "

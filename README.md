@@ -21,8 +21,8 @@ El ML forma parte del flujo del agente: el agente invoca los modelos entrenados 
 | Documento | Ubicación |
 |---|---|
 | Informe del proyecto (PDF) | `docs/Alcantarilla_Peran_Jaime_FinEvalIA.pdf` (fuente en `docs/INFORME_PROYECTO.md`) |
-| Documento de decisiones | `docs/DECISIONES.md` |
-| Documento de medición | `docs/MEDICION.md` |
+| Documento de decisiones | `docs/DECISIONES.md` (y `docs/DECISIONES.pdf`) |
+| Documento de medición | `docs/MEDICION.md` (y `docs/MEDICION.pdf`) |
 | Capturas de los escenarios y de los experimentos | `docs/capturas/` (guía en `docs/capturas/LEEME.md`) |
 | Presentación con las diapositivas | `presentacion_proyecto.pdf` |
 
@@ -127,7 +127,7 @@ python -m eval.run_bateria --bateria eval/baterias/bateria_nuevas.json --sufijo 
 python -m eval.run_prompting                 # base / base + CoT / few-shot sobre las 37 preguntas
 python -m eval.run_experimento_params --n 5  # temperature y seed con 5 repeticiones
 pytest tests/                                # 24 tests (no necesitan Ollama)
-python docs/informe/generar_pdf.py           # regenera el PDF del informe (Windows, con Edge o Chrome)
+python docs/informe/generar_pdf.py --todos   # regenera los PDF del informe, DECISIONES y MEDICION (Chrome o Edge)
 bash docs/informe/generar_pdf.sh             # alternativa con pandoc + wkhtmltopdf
 ```
 

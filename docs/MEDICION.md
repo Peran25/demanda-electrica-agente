@@ -596,11 +596,13 @@ variabilidad (`version_anterior/experimento_temperatura_seed.json`).
 
 ## 7. Tests automáticos
 
-`pytest tests/` ejecuta **18 tests** que no necesitan Ollama ni Qdrant: escala y nulos de los datos, ausencia
+`pytest tests/` ejecuta **24 tests** que no necesitan Ollama ni Qdrant: escala y nulos de los datos, ausencia
 de fuga en las variables de h24, partición sin solape, métricas, carga de modelos, herramientas (incluidas
 fechas imposibles, fuera de rango y el cambio de hora), validador de formato y de cifras inventadas, chunking,
 el bucle del agente con un LLM simulado (respuesta correcta, cifra inventada rechazada y recuperación de un
-error de formato) y el evaluador de la batería. Resultado actual: **18 passed**.
+error de formato) y el evaluador de la batería. Los 6 añadidos en la v2 y la v3 cubren el argumento `dia`, la
+inyección de cifras sin herramientas (también cuando el modelo insiste en un segundo intento), el nivel sin
+clasificador y las afirmaciones sin respaldo. Resultado actual: **24 passed**.
 
 ---
 
@@ -614,6 +616,7 @@ python -m src.ml.clasificacion && python -m src.ml.clasificacion --horizonte h1
 python -m src.rag.indexar
 python -m eval.run_rag                             # recuperación del RAG
 python -m eval.run_bateria                         # batería del agente (37 casos)
+python -m eval.run_bateria --bateria eval/baterias/bateria_nuevas.json --sufijo ciego   # conjunto ciego (10)
 python -m eval.run_prompting                       # base / base_cot / few_shot
 python -m eval.run_experimento_params --n 5        # temperature y seed
 pytest tests/

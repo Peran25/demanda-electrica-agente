@@ -11,8 +11,8 @@ Trabajo de fin de curso. Cuenta para *Modelos de Inteligencia Artificial* (LLM, 
 | **Regresión** | Predice la demanda horaria del día siguiente (h24) con lineal, polinómica, árbol, MLP y dos ensembles, frente a baselines | `src/ml/regresion.py`, `src/ml/baselines.py` |
 | **Clasificación** | Hora pico crítica (binaria, desbalanceada, umbral elegido en validación) y nivel de demanda (multiclase) | `src/ml/clasificacion.py` |
 | **RAG** | Peajes, periodos, récords, SRAD y definiciones del sistema; Qdrant + nomic-embed-text, chunking fijo 1000/100 (elegido midiendo 6 configuraciones) | `src/rag/`, `data/corpus/` |
-| **Agente** | Bucle ReAct con 4 herramientas, few-shot, validación de formato y control de cifras inventadas | `src/agent/` |
-| **Evaluación** | Batería del agente (37 casos, 7 bloques), batería del RAG (27), prompting, temperature/seed y 18 tests | `eval/`, `tests/` |
+| **Agente** | Bucle ReAct con 4 herramientas, few-shot y un validador en código (formato, cifras y afirmaciones sin respaldo) | `src/agent/` |
+| **Evaluación** | Batería del agente (37 casos, 7 bloques), conjunto ciego (10 preguntas nuevas), batería del RAG (27), prompting, temperature/seed y 24 tests | `eval/`, `tests/` |
 
 El ML forma parte del flujo del agente: el agente invoca los modelos entrenados como herramientas, no como un paso aparte.
 
@@ -23,7 +23,8 @@ El ML forma parte del flujo del agente: el agente invoca los modelos entrenados 
 | Informe del proyecto (PDF) | `docs/Alcantarilla_Peran_Jaime_FinEvalIA.pdf` (fuente en `docs/INFORME_PROYECTO.md`) |
 | Documento de decisiones | `docs/DECISIONES.md` |
 | Documento de medición | `docs/MEDICION.md` |
-| Capturas de los escenarios | `docs/capturas/` |
+| Capturas de los escenarios y de los experimentos | `docs/capturas/` (guía en `docs/capturas/LEEME.md`) |
+| Presentación con las diapositivas | `presentacion_proyecto.pdf` |
 
 ## Requisitos
 
@@ -122,10 +123,12 @@ python -m src.agent.agente
 ```bash
 python -m eval.run_rag                       # recuperación del RAG: 6 configuraciones de chunking + ablación
 python -m eval.run_bateria                   # batería del agente: acierto por bloque y causa de cada fallo
+python -m eval.run_bateria --bateria eval/baterias/bateria_nuevas.json --sufijo ciego  # conjunto ciego
 python -m eval.run_prompting                 # base / base + CoT / few-shot sobre las 37 preguntas
 python -m eval.run_experimento_params --n 5  # temperature y seed con 5 repeticiones
-pytest tests/                                # 18 tests (no necesitan Ollama)
-bash docs/informe/generar_pdf.sh             # regenera el PDF del informe
+pytest tests/                                # 24 tests (no necesitan Ollama)
+python docs/informe/generar_pdf.py           # regenera el PDF del informe (Windows, con Edge o Chrome)
+bash docs/informe/generar_pdf.sh             # alternativa con pandoc + wkhtmltopdf
 ```
 
 Cada script deja un `.json` y un `.md` con tablas en `eval/resultados/`. Todas las semillas y parámetros se definen en `src/config.py`.

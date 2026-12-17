@@ -1,0 +1,55 @@
+# Sistema completo en Docker: LLM y embeddings (Ollama), base vectorial (Qdrant) y el agente.
+#
+#   docker compose up -d ollama qdrant                    # 1. arranca los servicios
+#   docker compose run --rm ollama-modelos                # 2. descarga gemma3:4b y nomic-embed-text (una vez)
+#   docker compose run --rm agente python -m src.rag.indexar   # 3. indexa el corpus en Qdrant (una vez)
+#   docker compose run --rm agente                        # 4. abre el agente interactivo
+#
+# Ver README (sección "Montaje con Docker").
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Sin "ports": solo lo usan los otros contenedores, y así no choca con un Ollama instalado en el equipo.
+
+  ollama-modelos:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull gemma3:4b && ollama pull nomic-embed-text && ollama list"]
+    restart: "no"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"   # panel web en http://localhost:6333/dashboard
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  agente:
+    build: .
+    depends_on:
+      ollama:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      QDRANT_URL: http://qdrant:6333
+    volumes:
+      - .:/app        # cambios en vivo: editar src/config.py en el equipo y relanzar el agente
+    stdin_open: true
+    tty: true
+
+volumes:
+  ollama_data:
+  qdrant_data:

@@ -623,3 +623,9 @@ pytest tests/
 ```
 
 Todas las semillas (`SEED = 42` para el ML y `LLM_SEED = 42`) y los parámetros están en `src/config.py`.
+
+**En Docker** (`docker-compose.yml`: Ollama, Qdrant en modo servidor y el agente; ver README), los mismos
+comandos se lanzan con `docker compose run --rm agente …`. Comprobación hecha: indexado de los 22 fragmentos en
+el Qdrant del contenedor, **24/24 tests** y 3 preguntas reales (`REG_01`, `RAG_01`, `MULTI_02`) con **3/3
+aciertos** (`eval/resultados/bateria_agente_docker.md`). La latencia es algo mayor que en local (MULTI_02: 84 s
+frente a 69 s), por la capa de virtualización de Docker Desktop en Windows.

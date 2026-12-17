@@ -1,0 +1,12 @@
+# Versiones exactas con las que se entrenaron los modelos y pasan los 24 tests.
+# Fijarlas es necesario: un .joblib de scikit-learn solo se carga de forma fiable con la misma versión.
+scikit-learn==1.9.1
+numpy==2.5.3
+pandas==2.3.3
+joblib==1.6.0
+qdrant-client==1.20.0
+ollama==0.6.2
+python-dotenv==1.2.3
+requests==2.32.5
+matplotlib==3.11.2
+pytest==9.2.0

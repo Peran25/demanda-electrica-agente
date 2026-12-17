@@ -1,4 +1,4 @@
-"""Indexación vectorial de data/corpus/ en Qdrant local usando embeddings de Ollama.
+"""Indexación vectorial de data/corpus/ en Qdrant (local o servidor) usando embeddings de Ollama.
 
 Uso (desde la raíz del proyecto):
     python -m src.rag.indexar
@@ -7,7 +7,8 @@ import ollama
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
-from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNK_STRATEGY, COLECCION, EMBEDDING_MODEL, PREFIJO_DOCUMENTO, QDRANT_PATH
+from src.config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNK_STRATEGY, COLECCION, EMBEDDING_MODEL, PREFIJO_DOCUMENTO
+from src.rag.cliente import abrir_qdrant, donde
 from src.rag.chunking import cargar_y_trocear_corpus, estadisticas
 
 
@@ -45,13 +46,12 @@ def indexar_corpus() -> int:
         raise SystemExit("No hay archivos .md o .txt en data/corpus/ (LICENCIAS.md se excluye).")
     print(f"Chunking: {estadisticas(chunks)} (estrategia={CHUNK_STRATEGY}, size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP})")
     print(f"Generando embeddings ({EMBEDDING_MODEL}) para {len(chunks)} fragmentos...")
-    QDRANT_PATH.mkdir(parents=True, exist_ok=True)
-    cliente = QdrantClient(path=str(QDRANT_PATH))
+    cliente = abrir_qdrant(crear=True)
     try:
         dim = construir_indice(cliente, chunks)
     finally:
         cliente.close()
-    print(f"Indexados {len(chunks)} chunks (dim={dim}) en '{COLECCION}' ({QDRANT_PATH}).")
+    print(f"Indexados {len(chunks)} chunks (dim={dim}) en '{COLECCION}' ({donde()}).")
     return len(chunks)
 
 

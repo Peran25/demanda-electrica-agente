@@ -31,6 +31,11 @@ RESULTADOS_DIR = ROOT / "eval" / "resultados"
 # Claves (se leen de .env)
 ESIOS_TOKEN = os.getenv("ESIOS_TOKEN")
 
+# Servicios. En Docker los fija docker-compose.yml; sin ellos se usa todo en local:
+#   QDRANT_URL  (p. ej. http://qdrant:6333) -> servidor Qdrant; vacío -> base local en qdrant_db/
+#   OLLAMA_HOST (p. ej. http://ollama:11434) lo lee directamente la librería ollama; vacío -> localhost:11434
+QDRANT_URL = os.getenv("QDRANT_URL") or None
+
 # Reproducibilidad (semilla de todo lo que es ML clásico)
 SEED = 42
 

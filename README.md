@@ -33,6 +33,43 @@ El ML forma parte del flujo del agente: el agente invoca los modelos entrenados 
 - Token personal de ESIOS (Red Eléctrica de España)
 - Conexión a internet solo para la descarga inicial de datos y de los modelos
 
+## Montaje con Docker (todo el sistema en contenedores)
+
+El sistema completo se levanta con `docker compose`. Son tres servicios:
+
+| Servicio | Imagen | Qué hace |
+|---|---|---|
+| `ollama` | `ollama/ollama` | LLM `gemma3:4b` y embeddings `nomic-embed-text` (sin puertos publicados: no choca con un Ollama local) |
+| `qdrant` | `qdrant/qdrant` | Base vectorial del RAG, con panel en http://localhost:6333/dashboard |
+| `agente` | `Dockerfile` (Python 3.13) | El agente, el ML y los scripts de evaluación; versiones fijadas en `requirements-docker.txt` |
+
+Requisito: Docker Desktop abierto. Desde la raíz del repositorio:
+
+```bash
+docker compose up -d ollama qdrant                          # 1. arranca Ollama y Qdrant
+docker compose run --rm ollama-modelos                      # 2. descarga gemma3:4b y nomic-embed-text (solo la primera vez)
+docker compose run --rm agente python -m src.rag.indexar    # 3. indexa el corpus en Qdrant (solo la primera vez)
+docker compose run --rm agente                              # 4. agente interactivo ("salir" para terminar)
+```
+
+Otros comandos dentro del contenedor:
+
+```bash
+docker compose run --rm agente pytest tests/                       # 24 tests
+docker compose run --rm agente python -m eval.run_bateria --ids CLF_01 RAG_01 --sufijo docker
+docker compose run --rm agente python -m src.ml.clasificacion      # reentrenar (p. ej. tras cambiar PERCENTIL_PICO)
+docker compose down                                                # parar (los modelos y el índice se conservan en volúmenes)
+```
+
+**Cambios en vivo con Docker:** la carpeta del proyecto está montada en el contenedor (`/app`), así que basta con
+editar `src/config.py` en el equipo, salir del agente y volver a lanzarlo con `docker compose run --rm agente`.
+Lo que haya que relanzar (reindexar, reentrenar) se lanza igual, con `docker compose run --rm agente python -m …`.
+
+Los modelos de ML entrenados (`models/h24/`) no están en git (se regeneran con `src/ml/`): si se clona el repositorio
+desde cero, primero hay que entrenarlos con `docker compose run --rm agente python -m src.ml.regresion` y
+`… src.ml.clasificacion`. Sin Docker, el mismo código funciona en local (pasos siguientes): si no existen las
+variables `QDRANT_URL` y `OLLAMA_HOST`, usa Qdrant en `qdrant_db/` y Ollama en `localhost:11434`.
+
 ## Montaje desde cero
 
 ### 1. Clonar e instalar

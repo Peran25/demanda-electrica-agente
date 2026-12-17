@@ -1,4 +1,4 @@
-"""Consulta semántica sobre la colección Qdrant local.
+"""Consulta semántica sobre la colección Qdrant (local o servidor, ver src/rag/cliente.py).
 
 Uso (desde la raíz del proyecto):
     python -m src.rag.buscar "periodos horarios punta llano valle"
@@ -8,7 +8,8 @@ import sys
 import ollama
 from qdrant_client import QdrantClient
 
-from src.config import COLECCION, EMBEDDING_MODEL, PREFIJO_CONSULTA, QDRANT_PATH, TOP_K
+from src.config import COLECCION, EMBEDDING_MODEL, PREFIJO_CONSULTA, TOP_K
+from src.rag.cliente import abrir_qdrant
 
 
 def buscar_en(cliente: QdrantClient, consulta: str, top_k: int = TOP_K, coleccion: str = COLECCION) -> list[dict]:
@@ -27,9 +28,7 @@ def buscar_en(cliente: QdrantClient, consulta: str, top_k: int = TOP_K, coleccio
 
 def buscar_normativa(consulta: str, top_k: int = TOP_K) -> list[dict]:
     """Devuelve los top_k fragmentos más relevantes de la base vectorial persistente."""
-    if not QDRANT_PATH.exists():
-        raise FileNotFoundError(f"No existe la base Qdrant en {QDRANT_PATH}. Ejecuta: python -m src.rag.indexar")
-    cliente = QdrantClient(path=str(QDRANT_PATH))
+    cliente = abrir_qdrant()
     try:
         return buscar_en(cliente, consulta, top_k)
     finally:

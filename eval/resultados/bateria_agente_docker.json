@@ -1,0 +1,248 @@
+{
+  "modelo": "gemma3:4b",
+  "variante_prompt": "few_shot",
+  "temperature": 0.0,
+  "seed": 42,
+  "plantilla_usuario": "{pregunta}",
+  "total_casos": 3,
+  "acierto_global": 1.0,
+  "por_bloque": {
+    "regresion": {
+      "n": 1,
+      "aciertos": 1,
+      "acierto": 1.0,
+      "latencia_media_s": 91.12
+    },
+    "rag": {
+      "n": 1,
+      "aciertos": 1,
+      "acierto": 1.0,
+      "latencia_media_s": 44.19
+    },
+    "multi_herramienta": {
+      "n": 1,
+      "aciertos": 1,
+      "acierto": 1.0,
+      "latencia_media_s": 83.77
+    }
+  },
+  "fallos_por_causa": {},
+  "pasos_medios": 2.67,
+  "latencia_media_s": 73.03,
+  "correcciones_formato": 0,
+  "respuestas_rechazadas_por_cifras": 1,
+  "casos": [
+    {
+      "id": "REG_01",
+      "bloque": "regresion",
+      "pregunta": "Predice la demanda eléctrica para el 2024-07-15 14:00.",
+      "herramientas_esperadas": [
+        "predecir_demanda"
+      ],
+      "herramientas_usadas": [
+        "predecir_demanda"
+      ],
+      "acierto": true,
+      "causa_fallo": null,
+      "comprobaciones": {
+        "herramientas": true,
+        "args_predecir_demanda": true,
+        "campo_demanda_predicha_MW": true
+      },
+      "pasos": 2,
+      "incidencias": {
+        "formato": 0,
+        "cifras": 0,
+        "herramienta_error": 0
+      },
+      "latencia_s": 91.12,
+      "respuesta": "El modelo de predicción para el 2024-07-15 14:00 estima una demanda de 31.095,2 MW. La demanda real registrada fue de 32.232,1 MW, con un error absoluto de 1.136,9 MW (3,53%). La temperatura media era de 31,0 °C, no era un día festivo ni fin de semana.",
+      "nota": null,
+      "error_ejecucion": null,
+      "traza": [
+        {
+          "paso": 1,
+          "tipo": "herramienta",
+          "salida_llm": "{\"accion\": \"predecir_demanda\", \"argumentos\": {\"fecha_hora\": \"2024-07-15 14:00\"}}",
+          "herramienta": "predecir_demanda",
+          "argumentos": {
+            "fecha_hora": "2024-07-15 14:00"
+          },
+          "resultado": {
+            "fecha_hora": "2024-07-15 14:00",
+            "modelo": "Polinomica_g2",
+            "horizonte": "h24",
+            "demanda_predicha_MW": 31095.2,
+            "demanda_real_registrada_MW": 32232.1,
+            "error_absoluto_MW": 1136.9,
+            "error_relativo_%": 3.53,
+            "temp_media_C": 31.0,
+            "es_festivo_nacional": false,
+            "es_fin_de_semana": false
+          }
+        },
+        {
+          "paso": 2,
+          "tipo": "respuesta",
+          "salida_llm": "{\"accion\": \"responder\", \"respuesta\": \"El modelo de predicción para el 2024-07-15 14:00 estima una demanda de 31.095,2 MW. La demanda real registrada fue de 32.232,1 MW, con un error absoluto de 1.136,9 MW (3,53%). La temperatura media era de 31,0 °C, no era un día festivo ni fin de semana.\"}"
+        }
+      ]
+    },
+    {
+      "id": "RAG_01",
+      "bloque": "rag",
+      "pregunta": "¿Qué horario comprende el periodo punta P1 del peaje 2.0TD?",
+      "herramientas_esperadas": [
+        "consultar_normativa"
+      ],
+      "herramientas_usadas": [
+        "consultar_normativa"
+      ],
+      "acierto": true,
+      "causa_fallo": null,
+      "comprobaciones": {
+        "herramientas": true,
+        "contiene_10:00": true,
+        "contiene_18:00": true
+      },
+      "pasos": 2,
+      "incidencias": {
+        "formato": 0,
+        "cifras": 0,
+        "herramienta_error": 0
+      },
+      "latencia_s": 44.19,
+      "respuesta": "El periodo punta P1 del peaje 2.0TD comprende las franjas horarias de 10:00 a 14:00 y de 18:00 a 22:00, de lunes a viernes, en horario laboral.",
+      "nota": null,
+      "error_ejecucion": null,
+      "traza": [
+        {
+          "paso": 1,
+          "tipo": "herramienta",
+          "salida_llm": "{\"accion\": \"consultar_normativa\", \"argumentos\": {\"consulta\": \"periodo punta peaje 2.0TD laborable horario\"}}",
+          "herramienta": "consultar_normativa",
+          "argumentos": {
+            "consulta": "periodo punta peaje 2.0TD laborable horario"
+          },
+          "resultado": {
+            "consulta": "periodo punta peaje 2.0TD laborable horario",
+            "resultados": [
+              {
+                "fuente": "peajes_2_0TD_tres_periodos.md",
+                "score": 0.7936,
+                "fragmento": "# Peaje 2.0TD: tres periodos horarios (Circular 3/2020 de la CNMC)\n\n## Ámbito del peaje 2.0TD\n\nLa Circular 3/2020, de 15 de enero, de la Comisión Nacional de los Mercados y la Competencia (CNMC) establece la metodología de cálculo de los peajes de transporte y distribución de electricidad. Para los consumidores conectados en baja tensión (menos de 1 kV) con potencia contratada de hasta 15 kW, es decir, hogares y pequeños negocios, se aplica un único peaje, el 2.0TD. Este peaje tiene tres periodos horarios para el término de energía (punta, llano y valle) y dos periodos para el término de potencia.\n\n## Horario de los periodos en la península (lunes a viernes no festivos)\n\n- Periodo Punta (P1): de 10:00 a 14:00 y de 18:00 a 22:00. Es el tramo de mayor demanda y de peaje más caro.\n- Periodo Llano (P2): de 08:00 a 10:00, de 14:00 a 18:00 y de 22:00 a 24:00. Es el tramo de demanda intermedia.\n- Periodo Valle (P3): de 00:00 a 08:00. Es el tramo de menor demanda y de peaje más barato."
+              },
+              {
+                "fuente": "peajes_3_0TD_seis_periodos_temporadas.md",
+                "score": 0.7712,
+                "fragmento": "nal son periodo P6 durante las 24 horas, en cualquier temporada.\n\n## Diferencia con el peaje 2.0TD\n\nEl 2.0TD (hasta 15 kW) tiene solo tres periodos (punta, llano y valle) y no distingue temporadas: su punta es de 10:00 a 14:00 y de 18:00 a 22:00 todo el año. Los peajes de seis periodos sí distinguen temporadas, y su franja más cara del día empieza a las 09:00.\n\n## Ejemplos\n\n- Jueves 11 de enero de 2024 a las 20:00 (temporada alta, laborable): P1.\n- Lunes 15 de julio de 2024 a las 14:00 (temporada alta, laborable): P2.\n- Martes 7 de mayo de 2024 a las 12:00 (temporada baja, laborable): P4.\n- Miércoles 7 de agosto de 2024 a las 03:00: P6."
+              },
+              {
+                "fuente": "peajes_2_0TD_tres_periodos.md",
+                "score": 0.7428,
+                "fragmento": "oras de máxima producción solar no coinciden con los periodos actuales.\n\n## Ejemplos de aplicación\n\n- Jueves 11 de enero de 2024 a las 20:00, día laborable: periodo Punta (P1).\n- Lunes 15 de julio de 2024 a las 14:00, día laborable: periodo Llano (P2), porque la punta de mediodía termina a las 14:00.\n- Sábado a cualquier hora: periodo Valle (P3).\n- 25 de diciembre (Navidad, festivo nacional) a las 19:00: periodo Valle (P3)."
+              }
+            ]
+          }
+        },
+        {
+          "paso": 2,
+          "tipo": "respuesta",
+          "salida_llm": "{\"accion\": \"responder\", \"respuesta\": \"El periodo punta P1 del peaje 2.0TD comprende las franjas horarias de 10:00 a 14:00 y de 18:00 a 22:00, de lunes a viernes, en horario laboral.\"}"
+        }
+      ]
+    },
+    {
+      "id": "MULTI_02",
+      "bloque": "multi_herramienta",
+      "pregunta": "¿El 2024-07-15 a las 14:00 fue hora pico crítica y en qué periodo del peaje 2.0TD cae?",
+      "herramientas_esperadas": [
+        "clasificar_hora_pico",
+        "consultar_normativa"
+      ],
+      "herramientas_usadas": [
+        "clasificar_hora_pico",
+        "consultar_normativa"
+      ],
+      "acierto": true,
+      "causa_fallo": null,
+      "comprobaciones": {
+        "herramientas": true,
+        "contiene_llano": true
+      },
+      "pasos": 4,
+      "incidencias": {
+        "formato": 0,
+        "cifras": 1,
+        "herramienta_error": 0
+      },
+      "latencia_s": 83.77,
+      "respuesta": "El 2024-07-15 a las 14:00 no se clasifica como hora pico crítica (probabilidad 0,0426; nivel alto). La demanda predicha fue de 32.232,1 MW (real 32.232,1 MW). En el peaje 2.0TD cae en el periodo Llano (P2), que va de 14:00 a 18:00.",
+      "nota": null,
+      "error_ejecucion": null,
+      "traza": [
+        {
+          "paso": 1,
+          "tipo": "herramienta",
+          "salida_llm": "{\"accion\": \"clasificar_hora_pico\", \"argumentos\": {\"fecha_hora\": \"2024-07-15 14:00\"}}\n",
+          "herramienta": "clasificar_hora_pico",
+          "argumentos": {
+            "fecha_hora": "2024-07-15 14:00"
+          },
+          "resultado": {
+            "fecha_hora": "2024-07-15 14:00",
+            "modelo_binario": "HistGradientBoosting",
+            "es_hora_pico_critica_predicho": false,
+            "probabilidad_pico": 0.0426,
+            "umbral_probabilidad": 0.7,
+            "umbral_pico_MW": 33929.8,
+            "modelo_multiclase": "HistGradientBoosting",
+            "nivel_demanda_predicho": "alto",
+            "demanda_real_MW": 32232.1,
+            "fue_pico_real": false
+          }
+        },
+        {
+          "paso": 2,
+          "tipo": "respuesta_rechazada",
+          "salida_llm": "{\"accion\": \"responder\", \"respuesta\": \"El 2024-07-15 a las 14:00 no se clasifica como hora pico crítica (probabilidad 0,0426; nivel alto). La demanda predicha fue de 32.232,1 MW (real 32.232,1 MW). En el peaje 2.0TD cae en el periodo Punta (P1), que va de 10:00 a 14:00.\"}",
+          "motivo": "Das un periodo tarifario sin haber consultado consultar_normativa. Consúltala o quita el periodo de la respuesta."
+        },
+        {
+          "paso": 3,
+          "tipo": "herramienta",
+          "salida_llm": "{\"accion\": \"consultar_normativa\", \"argumentos\": {\"consulta\": \"periodo punta peaje 2.0TD horario\"}}\n",
+          "herramienta": "consultar_normativa",
+          "argumentos": {
+            "consulta": "periodo punta peaje 2.0TD horario"
+          },
+          "resultado": {
+            "consulta": "periodo punta peaje 2.0TD horario",
+            "resultados": [
+              {
+                "fuente": "peajes_2_0TD_tres_periodos.md",
+                "score": 0.8102,
+                "fragmento": "# Peaje 2.0TD: tres periodos horarios (Circular 3/2020 de la CNMC)\n\n## Ámbito del peaje 2.0TD\n\nLa Circular 3/2020, de 15 de enero, de la Comisión Nacional de los Mercados y la Competencia (CNMC) establece la metodología de cálculo de los peajes de transporte y distribución de electricidad. Para los consumidores conectados en baja tensión (menos de 1 kV) con potencia contratada de hasta 15 kW, es decir, hogares y pequeños negocios, se aplica un único peaje, el 2.0TD. Este peaje tiene tres periodos horarios para el término de energía (punta, llano y valle) y dos periodos para el término de potencia.\n\n## Horario de los periodos en la península (lunes a viernes no festivos)\n\n- Periodo Punta (P1): de 10:00 a 14:00 y de 18:00 a 22:00. Es el tramo de mayor demanda y de peaje más caro.\n- Periodo Llano (P2): de 08:00 a 10:00, de 14:00 a 18:00 y de 22:00 a 24:00. Es el tramo de demanda intermedia.\n- Periodo Valle (P3): de 00:00 a 08:00. Es el tramo de menor demanda y de peaje más barato."
+              },
+              {
+                "fuente": "peajes_3_0TD_seis_periodos_temporadas.md",
+                "score": 0.782,
+                "fragmento": "nal son periodo P6 durante las 24 horas, en cualquier temporada.\n\n## Diferencia con el peaje 2.0TD\n\nEl 2.0TD (hasta 15 kW) tiene solo tres periodos (punta, llano y valle) y no distingue temporadas: su punta es de 10:00 a 14:00 y de 18:00 a 22:00 todo el año. Los peajes de seis periodos sí distinguen temporadas, y su franja más cara del día empieza a las 09:00.\n\n## Ejemplos\n\n- Jueves 11 de enero de 2024 a las 20:00 (temporada alta, laborable): P1.\n- Lunes 15 de julio de 2024 a las 14:00 (temporada alta, laborable): P2.\n- Martes 7 de mayo de 2024 a las 12:00 (temporada baja, laborable): P4.\n- Miércoles 7 de agosto de 2024 a las 03:00: P6."
+              },
+              {
+                "fuente": "peajes_2_0TD_tres_periodos.md",
+                "score": 0.7297,
+                "fragmento": "oras de máxima producción solar no coinciden con los periodos actuales.\n\n## Ejemplos de aplicación\n\n- Jueves 11 de enero de 2024 a las 20:00, día laborable: periodo Punta (P1).\n- Lunes 15 de julio de 2024 a las 14:00, día laborable: periodo Llano (P2), porque la punta de mediodía termina a las 14:00.\n- Sábado a cualquier hora: periodo Valle (P3).\n- 25 de diciembre (Navidad, festivo nacional) a las 19:00: periodo Valle (P3)."
+              }
+            ]
+          }
+        },
+        {
+          "paso": 4,
+          "tipo": "respuesta",
+          "salida_llm": "{\"accion\": \"responder\", \"respuesta\": \"El 2024-07-15 a las 14:00 no se clasifica como hora pico crítica (probabilidad 0,0426; nivel alto). La demanda predicha fue de 32.232,1 MW (real 32.232,1 MW). En el peaje 2.0TD cae en el periodo Llano (P2), que va de 14:00 a 18:00.\"}"
+        }
+      ]
+    }
+  ]
+}

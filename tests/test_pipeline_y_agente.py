@@ -239,3 +239,31 @@ def test_agente_no_puede_esquivar_el_rechazo_en_el_segundo_intento():
     r = a.consultar("¿Qué nivel de demanda hay el 2024-12-25 12:00?")
     assert r["herramientas_usadas"] == ["clasificar_hora_pico"] and r["incidencias"]["cifras"] == 2
 
+
+
+def test_validador_v31_rechaza_horario_tarifario_sin_normativa():
+    from src.agent.validador import afirmacion_sin_respaldo
+
+    # Caso real (Docker, MULTI_02): esquivó el control de la v3 dando el horario en lugar del nombre del periodo
+    r = ("El 15 de julio de 2024 a las 14:00 no se clasifica como hora pico crítica (probabilidad 0,0426; nivel "
+         "alto). En el peaje 2.0TD, el periodo correspondiente es de 10:00 a 14:00.")
+    assert afirmacion_sin_respaldo(r, ["clasificar_hora_pico"]) is not None
+    # Con la normativa consultada, el mismo horario es correcto
+    assert afirmacion_sin_respaldo(r, ["clasificar_hora_pico", "consultar_normativa"]) is None
+    # Una hora suelta o un rango sin contexto tarifario no es un periodo: no se rechaza
+    assert afirmacion_sin_respaldo("El máximo fue de 36.969,6 MW el 2023-07-19 a las 14:00.",
+                                   ["consultar_historico"]) is None
+    assert afirmacion_sin_respaldo("Entre las 10:00 y las 14:00 la demanda media fue de 30.000 MW.",
+                                   ["consultar_historico"]) is None
+
+
+def test_validador_v31_ejecuta_solo_la_primera_accion_si_el_modelo_inventa_la_observacion():
+    # Caso real (bateria v3, MULTI_01): acción + OBSERVACIÓN inventada + otra acción -> antes, "Extra data"
+    salida = ('{"accion": "predecir_demanda", "argumentos": {"fecha_hora": "2024-01-11 20:00"}}\n'
+              'OBSERVACIÓN: {"demanda_predicha_MW": 99999}\n'
+              '{"accion": "responder", "respuesta": "Inventado a partir de una observación falsa"}')
+    v = validar_salida_llm(salida)
+    assert v.es_valida and v.accion == "predecir_demanda"
+    assert v.argumentos == {"fecha_hora": "2024-01-11 20:00"}
+    # Lo que no es JSON sigue siendo un error de formato
+    assert not validar_salida_llm("Voy a consultar la herramienta").es_valida

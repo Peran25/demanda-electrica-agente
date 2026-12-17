@@ -382,6 +382,44 @@ resultado no se ha usado para cambiar nada: es el equivalente al test 2024 del M
 3. **El evaluador automático también se equivoca**: NEW_RAG_02 cuenta como acierto con un mes inventado. Por eso todos los resultados de este documento se han revisado leyendo las trazas, y la cifra que se defiende es la manual: **70 % en preguntas nuevas**.
 4. Con 10 preguntas, cada caso vale 10 puntos: el intervalo de incertidumbre es amplio. La conclusión fiable es cualitativa (qué tipos de pregunta funcionan y cuáles no), no el porcentaje exacto.
 
+### 4.4 Validador v3.1 (después de la entrega, al probar en Docker)
+
+**Qué lo motivó.** Al probar el agente interactivo dentro de Docker, `MULTI_02` falló de una forma nueva:
+1. El modelo respondió **dos veces con dos JSON seguidos**: su acción, una OBSERVACIÓN **inventada** y otra
+   acción. El validador de formato lo rechazaba ("Extra data") y se gastaban pasos.
+2. En el último paso **esquivó el control de la v3**: en lugar de "Punta (P1)" escribió *"En el peaje 2.0TD, el
+   periodo correspondiente es de 10:00 a 14:00"*, sin consultar la normativa. El control buscaba P1–P6 o las
+   palabras punta/llano/valle, así que la aceptó. Y era falsa (a las 14:00 empieza el Llano).
+
+**Cambios (solo en `validador.py`):**
+
+| Cambio | Antes (v3) | Ahora (v3.1) |
+|---|---|---|
+| Varios JSON seguidos | Error de formato y paso perdido | Se ejecuta **solo la primera acción** y se descarta la observación inventada, como en un bucle ReAct |
+| Horario tarifario sin normativa | Solo detectaba el nombre del periodo | También un tramo horario ("de 10:00 a 14:00") cuando la respuesta habla de peaje, periodo o tarifa |
+
+**Comprobación antes de usarlo** (sobre todas las salidas reales guardadas en `eval/resultados/`):
+- 241 respuestas finales: **0** que la v3.1 rechace y la v3 aceptara (0 falsos positivos).
+- 515 salidas del modelo: cambian **5**, todas del tipo "Extra data", que pasan a ser una acción válida (entre ellas,
+  las dos que contribuyeron a que `MULTI_01` agotara los pasos en la v3).
+- 26 tests (2 nuevos con los casos reales).
+
+**Prueba en Docker:**
+
+| Caso | Resultado | Detalle |
+|---|---|---|
+| `MULTI_02` ×3 | **3/3 OK**, 0 errores de formato | El validador rechaza una vez el periodo sin normativa, consulta y responde "Llano (P2)". Las 3 respuestas son idénticas |
+| `MULTI_01` ×1 | FALLO (límite de pasos) | 0 errores de formato (antes 2), pero repite `predecir_demanda` y nunca llama al clasificador: el validador rechaza 3 veces el "pico/nivel" sin clasificador. Falla sin dar información falsa |
+
+**Matiz que la batería no detecta:** en las 3 repeticiones de `MULTI_02` la respuesta dice *"Llano (P2), que va de
+08:00 a 10:00"*. El periodo es correcto, pero el tramo que cita es otro de los del Llano (el que corresponde a las
+14:00 es de 14:00 a 18:00). El validador comprueba que el horario salga de la normativa, no que sea el tramo
+correcto. Lo mismo que con la etiqueta "demanda predicha" (§4.2): **el validador garantiza el origen de los datos,
+no que se combinen bien**.
+
+**Estado de las mediciones.** La batería completa (§4–§4.3) y el conjunto ciego se midieron con la v3; la v3.1 es
+posterior y solo se ha probado en estos casos. Se documenta aparte para no mezclar versiones.
+
 **Fallo documentado de la versión anterior** (`eval/resultados/version_anterior/bateria_agente.json`):
 `MULTI_01` pedía predicción, clasificación y periodo tarifario y el agente solo llamó a `predecir_demanda`
 antes de responder. Acierto de herramientas: 5/6. **Causa**: el system prompt no decía que hubiera que cubrir

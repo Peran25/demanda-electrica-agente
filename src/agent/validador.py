@@ -35,16 +35,17 @@ class AccionValidada:
 
 
 def extraer_json(texto: str) -> dict:
-    """Extrae y parsea un objeto JSON incluso si viene envuelto en ```json ... ```."""
+    """Extrae y parsea el PRIMER objeto JSON de la salida, aunque venga en ```json ... ``` o seguido de más texto.
+
+    v3.1: a veces el modelo escribe su acción y a continuación se inventa la OBSERVACIÓN y la acción siguiente
+    (error "Extra data"). Se ejecuta solo la primera acción y se descarta lo inventado, como en un bucle ReAct.
+    """
     limpio = texto.strip()
-    bloque = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", limpio, flags=re.DOTALL)
-    if bloque:
-        limpio = bloque.group(1)
-    else:
-        inicio, fin = limpio.find("{"), limpio.rfind("}")
-        if inicio != -1 and fin > inicio:
-            limpio = limpio[inicio : fin + 1]
-    return json.loads(limpio, strict=False)
+    inicio = limpio.find("{")
+    if inicio == -1:
+        return json.loads(limpio, strict=False)  # lanza el error de formato
+    objeto, _ = json.JSONDecoder(strict=False).raw_decode(limpio[inicio:])
+    return objeto
 
 
 def _invalida(error: str, accion: str = "") -> AccionValidada:
@@ -141,6 +142,10 @@ _PATRON_NIVEL = re.compile(r"\bnivel(?:\s+de\s+demanda)?\s+(?:es\s+|fue\s+|ser[�
 _PATRON_PICO = re.compile(r"\b(?:no\s+)?(?:es|fue|ser[áa]|se\s+clasifica\s+como|corresponde\s+a)\s+(?:una\s+)?"
                           r"hora\s+pico", flags=re.IGNORECASE)
 _PATRON_FECHA = re.compile(r"\b20\d\d-\d{2}-\d{2}\b|\b\d{1,2}\s+de\s+[a-z]+\s+de\s+20\d\d\b", flags=re.IGNORECASE)
+# v3.1: un horario de periodo tarifario sin nombrar el periodo ("en el 2.0TD, el periodo es de 10:00 a 14:00")
+_PATRON_TRAMO_HORARIO = re.compile(r"\b(?:de|desde|entre)\s+(?:las\s+)?\d{1,2}(?::\d{2}|\s*h\b)\s*(?:a|y|hasta)\s+(?:las\s+)?"
+                                   r"\d{1,2}(?::\d{2}|\s*h\b)", flags=re.IGNORECASE)
+_PATRON_CONTEXTO_TARIFA = re.compile(r"\b(?:peaje|periodo|tarif\w*|franja)\b|\b[236]\.\d?TD\b", flags=re.IGNORECASE)
 _PATRON_TARIFA = re.compile(r"\bP[1-6]\b|\bperiodo\s+(?:de\s+)?(?:punta|llano|valle)\b|\b(?:punta|llano|valle)\s+\(P",
                             flags=re.IGNORECASE)
 
@@ -179,6 +184,10 @@ def afirmacion_sin_respaldo(respuesta: str, herramientas_usadas: list[str]) -> s
     if "consultar_normativa" not in usadas and _PATRON_TARIFA.search(respuesta):
         return ("Das un periodo tarifario sin haber consultado consultar_normativa. Consúltala o quita el "
                 "periodo de la respuesta.")
+    if ("consultar_normativa" not in usadas and _PATRON_TRAMO_HORARIO.search(respuesta)
+            and _PATRON_CONTEXTO_TARIFA.search(respuesta)):
+        return ("Das el horario de un periodo tarifario sin haber consultado consultar_normativa. Consúltala o "
+                "quita ese horario de la respuesta.")
     return None
 
 
